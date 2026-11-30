@@ -17,6 +17,9 @@
   const foldersKey = 'extratos-pastas-mensais';
   const statementName = /^1\s+extrato(?:\s+(\d+(?:[.-]\d+)*))?\.pdf$/i;
   const dayName = /^(0[1-9]|[12]\d|3[01])[ ._-]+(0[1-9]|1[0-2])$/;
+  // Pastas auxiliares nunca representam empresas na estrutura mensal.
+  const auxiliaryFolderNames = new Set(['1extratos', '0aplicacoes']);
+  const isAuxiliaryCompanyFolder = name => auxiliaryFolderNames.has(Shell.slug(name));
 
   let directory;
   let folderId;
@@ -110,7 +113,7 @@
 
     const selections = hasFolderEntries
       ? names(entries, 'company')
-      : Shell.COMPANIES.map(value => [value.name, value.name]);
+      : Shell.COMPANIES.filter(value => !isAuxiliaryCompanyFolder(value.name)).map(value => [value.name, value.name]);
     const selectedCompany = company.value || App.company();
     setOptions(company, selections, 'Sem empresas');
     const match = selections.find(([value]) => Shell.slug(value) === Shell.slug(selectedCompany));
@@ -190,6 +193,7 @@
         if (!date || (month && date[2] !== month)) continue;
         const dateLabel = date[1] + '/' + date[2];
         for (const companyDir of await directories(dayDir)) {
+          if (isAuxiliaryCompanyFolder(companyDir.name)) continue;
           const banks = await directories(companyDir);
           const location = { day: dateLabel, company: companyDir.name };
           if (!banks.length) next.push(location);
