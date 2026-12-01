@@ -257,6 +257,30 @@
     return lines.slice(0, end);
   }
 
+  // Santander imprime o sinal, R$ e o número em itens de PDF separados.
+  // Reconstrói somente o valor no extremo direito, sem inverter sinais por histórico.
+  function classifySantander(line) {
+    var toks = line.tokens, best = null, raw = '';
+    for (var i = toks.length - 1; i >= Math.max(0, toks.length - 12); i--) {
+      if (i < toks.length - 1 && toks[i + 1].x0 - toks[i].x1 > 24) break;
+      raw = toks[i].t.replace(/[\u00ad\u200b\u200e\u200f]/g, '').replace(/[−–]/g, '-') + raw;
+      var m = /^([+-]?)(?:R\$)?([+-]?)(\d{1,3}(?:\.\d{3})+|\d+),(\d{2})([DC-]?)$/i.exec(raw);
+      if (!m) continue;
+      // Não juntar um número de documento ao valor por mera proximidade.
+      if (i < toks.length - 1 && /^\d+$/.test(toks[i].t) &&
+          best && /^\d/.test(toks[i + 1].t) && toks[i + 1].x0 - toks[i].x1 > 2) break;
+      var neg = m[1] === '-' || m[2] === '-' || /^(D|-)$/i.test(m[5]);
+      best = { start: i, cell: { kind: 'money', t: raw,
+        v: parseMoney((neg ? '-' : '') + m[3] + ',' + m[4]),
+        x0: toks[i].x0, x1: toks[toks.length - 1].x1 } };
+    }
+    if (!best) return classify(line);
+    var cells = classify({ tokens: toks.slice(0, best.start) });
+    cells.forEach(function (c) { if (c.kind === 'money') c.kind = 'text'; });
+    cells.push(best.cell);
+    return cells;
+  }
+
   function parseStatement(items, bank) {
     var lines = groupLines(tokenize(items));
     if (/^sicoob/.test(bank || '') || items.some(function (item) { return /\bsicoob\b/i.test(item.str); })) {
@@ -273,6 +297,9 @@
             return /\bsantander\b/i.test(line.tokens.map(function (t) { return t.t; }).join(' '));
           }))) lines = trimSantanderSummary(lines);
     }
+    if (santanderBalance) lines.forEach(function (l) {
+      if (!l.santanderBalance) l.cells = classifySantander(l);
+    });
     var isBB = /^(?:bb|bancodobrasil)$/.test(bank || '') || lines.some(function (l) {
       return /\bbanco do brasil\b/i.test(l.tokens.map(function (t) { return t.t; }).join(' '));
     });
@@ -317,7 +344,7 @@
       var layout = headers.map(function (header) {
         return header.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
       }).join(' ');
-      if (layout === 'valor saldo' || (isBradesco && layout === 'credito debito saldo')) {
+      if (layout === 'valor saldo' || (santanderBalance && layout === 'valor') || (isBradesco && layout === 'credito debito saldo')) {
         explicitHeader = l;
         explicitColumns = headers;
       }
@@ -332,6 +359,7 @@
     if (!cols.length) return { columns: [], rows: [], period: '', lineCount: lines.length };
 
     function colOf(cell) {
+      if (santanderBalance && explicitHeader && explicitColumns.length === 1) return 0;
       var best = -1, dist = 1e9;
       cols.forEach(function (g, i) { var d = Math.abs(cell.x1 - g.x); if (d < dist) { dist = d; best = i; } });
       return dist <= (explicitHeader ? 28 : 22) ? best : -1;
@@ -471,7 +499,8 @@
       r.date = r.dd + '/' + r.mm + (y ? '/' + y : '');
       delete r.y; delete r.page;
     });
-    return markSaldoAt(normalizeSigns({ columns: columns, rows: rows, period: period, lineCount: lines.length }));
+    var result = { columns: columns, rows: rows, period: period, lineCount: lines.length };
+    return markSaldoAt(santanderBalance ? result : normalizeSigns(result));
   }
 
   // Opções de soma: a coluna inteira e, quando tem valores positivos e negativos, só entradas / só saídas.
