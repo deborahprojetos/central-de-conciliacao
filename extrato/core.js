@@ -225,6 +225,38 @@
     return lines.filter(function (line) { return !consumed.has(line); });
   }
 
+  // O quadro de composição do saldo Santander não contém movimentações.
+  // Removê-lo antes de inferir colunas, datas e valores, inclusive nas páginas seguintes.
+  function trimSantanderSummary(lines) {
+    function compact(line) {
+      return line.tokens.map(function (t) { return t.t; }).join('')
+        .normalize('NFD').replace(/[\u0300-\u036f\u00ad\u200b\u200e\u200f]/g, '').toLowerCase();
+    }
+    var labels = lines.map(compact);
+    var end = labels.findIndex(function (label, i) {
+      return /^entendaacomposicaodoseusaldonoquadroabaixo/.test(label) ||
+        /^a[-–—:]saldodecontacorrente/.test(label) ||
+        /^(?:saldo)?posicaoem:?\d{2}\/\d{2}\/\d{4}/.test(label) &&
+          labels.slice(i, i + 5).some(function (next) {
+            return /entendaacomposicaodoseusaldo|^a[-–—:]saldodecontacorrente/.test(next);
+          }) ||
+        /^saldo$/.test(label) && labels.slice(i + 1, i + 6).some(function (next) {
+          return /^posicaoem:?\d{2}\/\d{2}\/\d{4}|entendaacomposicaodoseusaldo|^a[-–—:]saldodecontacorrente/.test(next);
+        });
+    });
+    if (end < 0) return lines;
+    // O total "Saldo Disponível" imediatamente anterior também pertence ao rodapé.
+    for (var i = end - 1; i >= Math.max(0, end - 6); i--) {
+      if (/^saldodisponivel:?(?:[-−+]?R\$)?[-−+]?\d[\d.]*,\d{2}$/.test(labels[i])) {
+        end = i;
+        break;
+      }
+      if (/saldododiac\.?c\.?|saldoanterior/.test(labels[i]) ||
+          lines[i].cells.some(function (c) { return c.kind === 'money'; })) break;
+    }
+    return lines.slice(0, end);
+  }
+
   function parseStatement(items, bank) {
     var lines = groupLines(tokenize(items));
     if (/^sicoob/.test(bank || '') || items.some(function (item) { return /\bsicoob\b/i.test(item.str); })) {
@@ -236,6 +268,10 @@
     if (!bank || /^(?:banco)?santander/.test(bank)) {
       var santander = findSantanderBalances(lines);
       if (santander) { lines = santander; santanderBalance = true; }
+      if (/^(?:banco)?santander/.test(bank || '') || santanderBalance ||
+          (!bank && lines.some(function (line) {
+            return /\bsantander\b/i.test(line.tokens.map(function (t) { return t.t; }).join(' '));
+          }))) lines = trimSantanderSummary(lines);
     }
     var isBB = /^(?:bb|bancodobrasil)$/.test(bank || '') || lines.some(function (l) {
       return /\bbanco do brasil\b/i.test(l.tokens.map(function (t) { return t.t; }).join(' '));
