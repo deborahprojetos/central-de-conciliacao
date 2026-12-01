@@ -746,7 +746,8 @@
     var b = tr.querySelector('.ex-chk'); if (b) b.setAttribute('aria-pressed', on ? 'true' : 'false');
   }
   $('tbody').addEventListener('click', function (e) {
-    if (e.target.closest('select, input, a')) return;
+    // Selecionar/copiar texto não deve marcar nem desmarcar lançamentos.
+    if (!e.target.closest('.ex-chk')) return;
     var tr = e.target.closest('tr[data-id]'); if (!tr) return;
     var mo = current(); if (!mo) return;
     var id = tr.getAttribute('data-id');
