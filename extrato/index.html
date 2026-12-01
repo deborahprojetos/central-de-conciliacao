@@ -17,6 +17,21 @@
   text-transform: uppercase;
 }
 :is(.ex-main, .ex-pop) input::placeholder { text-transform: uppercase; }
+
+/* Distribui os cards pela largura disponível, inclusive na última linha. */
+#sumTotals {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  width: 100%;
+}
+#sumTotals > .ex-total {
+  flex: 1 1 210px;
+  min-width: min(100%, 210px);
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
 </style>
 </head>
 <body>
