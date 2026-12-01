@@ -297,7 +297,12 @@
             return /\bsantander\b/i.test(line.tokens.map(function (t) { return t.t; }).join(' '));
           }))) lines = trimSantanderSummary(lines);
     }
-    if (santanderBalance) lines.forEach(function (l) {
+    var santanderSingleValue = santanderBalance && lines.some(function (l) {
+      return l.cells.some(function (c) { return /^data$/i.test(c.t); }) &&
+        l.cells.some(function (c) { return /^valor$/i.test(c.t); }) &&
+        !l.cells.some(function (c) { return /^(saldo|cr[eé]dito|d[eé]bito)$/i.test(c.t); });
+    });
+    if (santanderSingleValue) lines.forEach(function (l) {
       if (!l.santanderBalance) l.cells = classifySantander(l);
     });
     var isBB = /^(?:bb|bancodobrasil)$/.test(bank || '') || lines.some(function (l) {
@@ -459,6 +464,7 @@
       if (l.candidate && nValues && lastDate) {
         var row = { dd: lastDate.dd, mm: lastDate.mm, yyyy: lastDate.yyyy, values: values, page: l.page, y: l.y, parts: texts, closing: l === closingLine };
         if (santanderBalance && l.santanderDailyBalance) row.saldoAt = 'end';
+        if (santanderSingleValue) row.santanderReference = !!l.santanderBalance;
         rows.push(row); rowLines.push(li);
       } else {
         l.loose = texts;
@@ -485,7 +491,8 @@
       r.hist = j(f.hist); r.party = j(f.party); r.taxId = j(f.taxId); r.origin = j(f.origin);
       r.desc = [r.hist, r.party].filter(Boolean).join(' · ');
       r.extra = [r.origin ? 'Ag/origem ' + r.origin : '', r.taxId ? 'CPF/CNPJ ' + r.taxId : ''].filter(Boolean).join(' · ');
-      r.saldo = r.closing || r.saldoAt === 'end' || /\bsaldo\b/i.test(r.desc);
+      r.saldo = santanderSingleValue ? r.santanderReference : (r.closing || r.saldoAt === 'end' || /\bsaldo\b/i.test(r.desc));
+      delete r.santanderReference;
       delete r.closing;
       var sig = r.dd + '/' + r.mm + '|' + r.desc + '|' + JSON.stringify(r.values);
       occ[sig] = (occ[sig] || 0) + 1;
@@ -500,7 +507,7 @@
       delete r.y; delete r.page;
     });
     var result = { columns: columns, rows: rows, period: period, lineCount: lines.length };
-    return markSaldoAt(santanderBalance ? result : normalizeSigns(result));
+    return markSaldoAt(santanderSingleValue ? result : normalizeSigns(result));
   }
 
   // Opções de soma: a coluna inteira e, quando tem valores positivos e negativos, só entradas / só saídas.
