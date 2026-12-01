@@ -10,6 +10,14 @@
 <link rel="stylesheet" href="styles.css?v=1.16">
 <link rel="stylesheet" href="../shell.css?v=2.7">
 <script src="../shell.js?v=2.7"></script>
+<style>
+/* Caixa alta apenas no módulo de extratos, sem alterar os dados originais. */
+:is(.ex-top, .ex-main, .ex-pop),
+:is(.ex-top, .ex-main, .ex-pop) :is(label, span, small, strong, h1, h2, h3, p, th, td, button, input, select, option, textarea) {
+  text-transform: uppercase;
+}
+:is(.ex-main, .ex-pop) input::placeholder { text-transform: uppercase; }
+</style>
 </head>
 <body>
 <header class="ex-top">
@@ -119,5 +127,56 @@
 <script src="core.js?v=1.18"></script>
 <script src="app.js?v=1.18"></script>
 <script src="monthly.js?v=1.11"></script>
+<script>
+(function () {
+  'use strict';
+  var main = document.querySelector('.ex-main');
+  if (!main) return;
+  function upper(text) { return text.toLocaleUpperCase('pt-BR'); }
+  // Opções nativas: normaliza somente o rótulo, nunca o valor usado pelos filtros.
+  function normalizeOption(option) {
+    if (!option || option.tagName !== 'OPTION' || !option.closest('select')) return;
+    var label = option.label;
+    var next = upper(label);
+    if (next !== label) option.label = next;
+  }
+  function normalizeOptions(root) {
+    if (root.nodeType !== 1) return;
+    normalizeOption(root);
+    root.querySelectorAll('select option').forEach(normalizeOption);
+  }
+  normalizeOptions(main);
+  new MutationObserver(function (records) {
+    records.forEach(function (record) {
+      record.addedNodes.forEach(normalizeOptions);
+      var parent = record.target.nodeType === 1 ? record.target : record.target.parentElement;
+      if (parent) normalizeOption(parent.closest('option'));
+    });
+  }).observe(main, { childList: true, subtree: true, characterData: true });
+
+  // A seleção e cópia também usam caixa alta, sem alterar o registro do banco.
+  var scope = '.ex-top, .ex-main, .ex-pop';
+  function inScope(node) {
+    var el = node && (node.nodeType === 1 ? node : node.parentElement);
+    return !!(el && el.closest(scope));
+  }
+  document.addEventListener('copy', function (event) {
+    if (!event.clipboardData) return;
+    var active = document.activeElement;
+    var selected = '';
+    if (inScope(active) && active.matches('input, textarea') &&
+        typeof active.selectionStart === 'number' && active.selectionEnd > active.selectionStart) {
+      selected = active.value.slice(active.selectionStart, active.selectionEnd);
+    } else {
+      var selection = window.getSelection();
+      if (!selection || selection.isCollapsed || !inScope(selection.anchorNode) || !inScope(selection.focusNode)) return;
+      selected = selection.toString();
+    }
+    if (!selected) return;
+    event.clipboardData.setData('text/plain', upper(selected));
+    event.preventDefault();
+  });
+})();
+</script>
 </body>
 </html>
