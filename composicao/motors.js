@@ -108,7 +108,22 @@ async function read(file){
  await worker.setParameters({tessedit_pageseg_mode:'6'});
  const raw=(await worker.recognize(foot)).data.text.trim();
  const total=raw.split(/\r?\n/).map(l=>l.trim()).find(l=>/^TOTAL\b/i.test(l));
- if(total)text=text.split(/\r?\n/).filter(l=>!/^\s*TOTAL\b/i.test(l)).concat(total).join('\n');
+ let totalLine=total;
+ // Se o OCR geral perde pontuação ou corta o último valor, lê as cinco células isoladamente.
+ let good=false;try{if(totalLine){numericCells(totalLine.trim().replace(/^TOTAL\s*/i,'').split(/\s+/),false);good=true;}}catch(e){}
+ if(!good){
+ const values=[];await worker.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:'0123456789,.'});
+ try{for(let k=15;k<=19;k++){
+ const left=crop.columns[k][0],right=crop.columns[k+1][1],cw=right-left,ch=f.h;
+ const cell=document.createElement('canvas');cell.width=Math.ceil(cw*2)+32;cell.height=Math.ceil(ch*2)+32;
+ const cc=cell.getContext('2d');cc.fillStyle='#fff';cc.fillRect(0,0,cell.width,cell.height);cc.drawImage(canvas,left,f.y,cw,ch,16,16,cw*2,ch*2);
+ // Binarização preserva o texto escuro e elimina o fundo amarelo.
+ const im=cc.getImageData(0,0,cell.width,cell.height);for(let j=0;j<im.data.length;j+=4){const v=im.data[j]*.299+im.data[j+1]*.587+im.data[j+2]*.114<160?0:255;im.data[j]=im.data[j+1]=im.data[j+2]=v;}cc.putImageData(im,0,0);
+ const val=(await worker.recognize(cell)).data.text.replace(/\s+/g,'');values.push(val||'?');cell.width=0;
+ }}finally{await worker.setParameters({tessedit_pageseg_mode:'6',tessedit_char_whitelist:''});}
+ try{numericCells(values,false);totalLine='TOTAL '+values.join(' ');}catch(e){if(us(values[4])!==null&&values.every(v=>v!=='?'))totalLine='TOTAL '+values.join(' ');}
+ }
+ if(totalLine)text=text.split(/\r?\n/).filter(l=>!/^\s*TOTAL\b/i.test(l)).concat(totalLine).join('\n');
  foot.width=0;
  }
  texts.push(text);canvas.width=0;crop.canvas.width=0;
