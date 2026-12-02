@@ -26,6 +26,16 @@
 <p id="message" class="cp-msg" role="status" aria-live="polite">INICIALIZANDO LEITOR. SE ESTA MENSAGEM PERSISTIR, ATUALIZE A PÁGINA.</p>
 </section>
 <section id="work" hidden>
+<section id="reviewPanel" class="cp-box" hidden>
+<h2>CONFERÊNCIA NECESSÁRIA · LEITURA PARCIAL DO PDF</h2>
+<p>ALGUMAS LINHAS NÃO FORAM LIDAS COM SEGURANÇA. CONFIRA OS VALORES ABAIXO COM O RELATÓRIO ORIGINAL. NÃO SERÁ POSSÍVEL CALCULAR OU SALVAR ANTES DA CONFIRMAÇÃO.</p>
+<div class="cp-grid">
+<label class="cp-field">APLICAÇÕES DO MÊS<input id="reviewApplication" inputmode="decimal" placeholder="CONFIRA O VALOR"></label>
+<label class="cp-field">IR/IOF PREVISTO (TOTAL DO PDF)<input id="reviewTax" inputmode="decimal" placeholder="CONFIRA O VALOR"></label>
+<label class="cp-field">VALOR LÍQUIDO (TOTAL DO PDF)<input id="reviewNet" inputmode="decimal" placeholder="CONFIRA O VALOR"></label>
+</div>
+<label style="display:flex;align-items:center;gap:8px;margin-top:12px"><input type="checkbox" id="reviewConfirmed" style="width:auto;margin:0"> CONFERI AS APLICAÇÕES DO MÊS E OS DOIS TOTAIS COM O PDF ORIGINAL.</label>
+</section>
 <section class="cp-box">
 <div class="cp-row cp-spread"><h2 id="period"></h2><span id="count" class="cp-muted"></span></div>
 <div class="cp-grid">
@@ -59,5 +69,5 @@
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
-<script src="app.js?v=20261202-3"></script>
+<script src="app.js?v=20261202-4"></script>
 </body></html>
