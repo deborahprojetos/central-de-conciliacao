@@ -50,12 +50,12 @@ function reviewParse(text,expectedRows){
  const dt=m[2].replace(/^(\d{2})(\d{2}\/)/,'$1/$2'),key=dateKey(dt);
  if(!key||key>day){bad++;continue;}
  try{const a=numericCells(m[3].split(' '),true);rows.push({id:m[1],date:dt,principal:a[0],gross:a[1],ir:a[2],iof:a[3],net:a[4]});}
- catch(e){if(key.slice(0,7)===month)monthlyBad++;}
+ catch(e){if(key.slice(0,7)===month){monthlyBad++;const v=m[3].split(' ').map(us);if(v.length===5&&[0,2,3].every(k=>Number.isSafeInteger(v[k])&&v[k]>=0))rows.push({id:m[1],date:dt,principal:v[0],gross:v[1],ir:v[2],iof:v[3],net:v[4],partial:true});}}
  }
  const complete=recognized===expectedRows&&bad===0&&monthlyBad===0&&ids.size===expectedRows;
  const fresh=rows.filter(r=>dateKey(r.date).slice(0,7)===month),sum=k=>fresh.reduce((n,r)=>n+r[k],0);
  const net=footer.length===1&&footer[0].length===5?us(footer[0][4]):null;
- return {month,date,rows,principal:complete?sum('principal'):null,ir:complete?sum('ir'):null,iof:complete?sum('iof'):null,net,review:true,reviewConfirmed:false,expectedRows};
+ return {month,date,rows,principal:(complete||fresh.length)?sum('principal'):null,ir:(complete||fresh.length)?sum('ir'):null,iof:(complete||fresh.length)?sum('iof'):null,net,review:true,reviewConfirmed:false,expectedRows};
 }
 function bands(points){const out=[];for(const v of points){const last=out[out.length-1];if(last&&v-last[1]<=2)last[1]=v;else out.push([v,v]);}return out;}
 function makeMontage(canvas){
@@ -108,20 +108,37 @@ async function cellText(worker,source,c,whitelist,scale=3){
  for(let j=0;j<im.data.length;j+=4){const n=im.data[j]*.299+im.data[j+1]*.587+im.data[j+2]*.114<175?0:255;im.data[j]=im.data[j+1]=im.data[j+2]=n;}ctx.putImageData(im,0,0);
  try{await worker.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:whitelist});return (await worker.recognize(out)).data.text.trim().replace(/\s+/g,'');}finally{out.width=0;}
 }
+async function readDateColumn(worker,canvas,crop){
+ const list=crop.rows.map(r=>r[1]),w=Math.max(...list.map(c=>c.w))*3+48,heights=list.map(c=>c.h*3+38);
+ const out=document.createElement('canvas');out.width=w;out.height=heights.reduce((a,b)=>a+b,0)+24;
+ const ctx=out.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,out.width,out.height);
+ let y=12;for(let i=0;i<list.length;i++){const c=list[i];ctx.drawImage(canvas,c.x,c.y,c.w,c.h,24,y+12,c.w*3,c.h*3);y+=heights[i];}
+ const im=ctx.getImageData(0,0,out.width,out.height);for(let j=0;j<im.data.length;j+=4){const n=im.data[j]*.299+im.data[j+1]*.587+im.data[j+2]*.114<175?0:255;im.data[j]=im.data[j+1]=im.data[j+2]=n;}ctx.putImageData(im,0,0);
+ try{await worker.setParameters({tessedit_pageseg_mode:'6',tessedit_char_whitelist:'0123456789/'});
+ const raw=(await worker.recognize(out)).data.text.trim().split(/\r?\n/).filter(x=>x.trim());
+ return raw.length===list.length?raw.map(normalizeStart):null;
+ }finally{out.width=0;await worker.setParameters({tessedit_pageseg_mode:'6',tessedit_char_whitelist:''});}
+}
 async function readStartRows(worker,canvas,crop,ref,pageNumber){
- const results=[];
+ const results=[];let column=null;try{column=await readDateColumn(worker,canvas,crop);}catch(e){}
  try{
  for(let i=0;i<crop.rows.length;i++){
  const cells=crop.rows[i];status('CONFERINDO DATA INÍCIO · LINHA '+(i+1)+' DE '+crop.rows.length+' · PÁGINA '+pageNumber);
  let date=normalizeStart(await cellText(worker,canvas,cells[1],'0123456789/'));
- if(!date||dateKey(date)>dateKey(ref.date))date=normalizeStart(await cellText(worker,canvas,cells[1],'0123456789/',4));
+ const alternative=column?.[i];
+ if(!date||dateKey(date)>dateKey(ref.date)||(alternative&&alternative!==date)){const again=normalizeStart(await cellText(worker,canvas,cells[1],'0123456789/',4));date=again&&(again===date||again===alternative)?again:(!date?alternative||again:null);}
  const key=date&&dateKey(date);
  if(!key||key>dateKey(ref.date)){results.push({date:null});continue;}
  if(key.slice(0,7)!==ref.month){results.push({date});continue;}
  const id=await cellText(worker,canvas,cells[0],'0123456789');
  const values=[];for(const c of cells.slice(2))values.push(await cellText(worker,canvas,c,'0123456789,.'));
  let row=null;
- try{const a=numericCells(values,true);row={id:/^\d{10,16}$/.test(id)?id:'LINHA '+pageNumber+'/'+(i+1),date,principal:a[0],gross:a[1],ir:a[2],iof:a[3],net:a[4]};}catch(e){}
+ const rid=/^\d{10,16}$/.test(id)?id:'LINHA '+pageNumber+'/'+(i+1);
+ try{const a=numericCells(values,true);row={id:rid,date,principal:a[0],gross:a[1],ir:a[2],iof:a[3],net:a[4]};}catch(e){
+ const required=[0,2,3],a=values.map(us);
+ for(const k of required)if(a[k]===null){const raw=await cellText(worker,canvas,cells[k+2],'0123456789,.',4);a[k]=us(raw);}
+ if(required.every(k=>Number.isSafeInteger(a[k])&&a[k]>=0))row={id:rid,date,principal:a[0],gross:a[1],ir:a[2],iof:a[3],net:a[4],partial:true};
+ }
  results.push({date,row});
  }
  return results;
@@ -129,7 +146,7 @@ async function readStartRows(worker,canvas,crop,ref,pageNumber){
 }
 function targetedPosition(ref,results,totalText,expectedRows){
  const rows=results.filter(r=>r.row).map(r=>r.row),selected=results.filter(r=>r.date&&dateKey(r.date).slice(0,7)===ref.month);
- const complete=results.length===expectedRows&&results.every(r=>r.date)&&selected.every(r=>r.row);
+ const complete=results.length===expectedRows&&results.every(r=>r.date)&&selected.every(r=>r.row&&!r.row.partial);
  let net=null,verifiedTotal=false;
  const totalLines=totalText.split(/\r?\n/).map(l=>l.trim()).filter(l=>/^TOTAL\b/i.test(l));const line=totalLines.length===1?totalLines[0]:null;
  if(line){
@@ -139,7 +156,7 @@ function targetedPosition(ref,results,totalText,expectedRows){
  const sum=k=>rows.reduce((n,r)=>n+r[k],0);
  // A leitura focada não audita toda a carteira. Valores só ficam livres após validação
  // das datas e das linhas da competência, com conferência do rodapé.
- return {...ref,rows,principal:complete?sum('principal'):null,ir:complete?sum('ir'):null,iof:complete?sum('iof'):null,net,review:!(complete&&verifiedTotal),reviewConfirmed:false,expectedRows,focused:true,datesRead:results.filter(r=>r.date).length,selectedCount:selected.length};
+ return {...ref,rows,principal:(complete||rows.length)?sum('principal'):null,ir:(complete||rows.length)?sum('ir'):null,iof:(complete||rows.length)?sum('iof'):null,net,review:!(complete&&verifiedTotal),reviewConfirmed:false,expectedRows,focused:true,datesRead:results.filter(r=>r.date).length,selectedCount:selected.length};
 }
 
 async function read(file){
@@ -204,6 +221,7 @@ function render(){
  $('moWork').hidden=!current;$('moImport').disabled=busy;
  if(current){
  if($('moReview'))$('moReview').hidden=!current.review;
+ for(const [display,edit] of [['moPrincipal','moReviewPrincipal'],['moIR','moReviewIR'],['moIOF','moReviewIOF'],['moNet','moReviewNet']]){if($(edit)){ $(display).hidden=!!current.review;$(edit).hidden=!current.review;$(edit).disabled=busy; }}
  $('moPeriod').textContent=monthLabel(current.month);$('moDate').textContent='DATA DO PORTFÓLIO: '+current.date;
  $('moNet').textContent=money(current.net);$('moPrincipal').textContent=money(current.principal);$('moIR').textContent=money(current.ir);$('moIOF').textContent=money(current.iof);
  const diff=difference();$('moDifference').textContent=money(diff);$('moDifference').className=diff===null?'':diff<0?'cp-negative':'cp-positive';$('moSave').disabled=busy||diff===null;
@@ -215,7 +233,7 @@ function render(){
  const td=document.createElement('td'),b=document.createElement('button');b.textContent='ABRIR';b.disabled=busy;b.onclick=()=>{current=structuredClone(p);setupReview();$('moDealer').value=r.dealer||'';$('moName').textContent=p.file||'';status('COMPOSIÇÃO CARREGADA.');render();};td.append(b);tr.append(td);body.append(tr);}
 }
 $('moImport').onclick=()=>$('moPdf').click();
-$('moPdf').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file||busy)return;busy=true;$('moDealer').disabled=true;render();status('ARQUIVO RECEBIDO.');try{const p=await read(file),old=history[p.month];if(old&&old.finalized&&!confirm('SUBSTITUIR COMPOSIÇÃO FINALIZADA DE '+monthLabel(p.month)+'?')){status('COMPOSIÇÃO ANTERIOR PRESERVADA.');return;}current=p;setupReview();$('moDealer').value=old?.dealer||'';$('moName').textContent=file.name;saveRecord({position:p,dealer:$('moDealer').value,finalized:false});status(p.review?'POSIÇÃO REGISTRADA · CONFIRA OS CAMPOS DESTACADOS COM O PDF ORIGINAL.':p.focused?'POSIÇÃO REGISTRADA · '+p.datesRead+' DATAS INÍCIO LIDAS · '+p.selectedCount+' APLICAÇÃO(ÕES) DA COMPETÊNCIA.':'POSIÇÃO REGISTRADA NO HISTÓRICO · '+p.rows.length+' TÍTULOS CONFERIDOS.');}catch(err){status('NÃO FOI POSSÍVEL PROCESSAR: '+err.message,true);}finally{busy=false;$('moDealer').disabled=false;e.target.value='';render();}});
+$('moPdf').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file||busy)return;busy=true;$('moDealer').disabled=true;render();status('ARQUIVO RECEBIDO.');try{const p=await read(file),old=history[p.month];if(old&&old.finalized&&!confirm('SUBSTITUIR COMPOSIÇÃO FINALIZADA DE '+monthLabel(p.month)+'?')){status('COMPOSIÇÃO ANTERIOR PRESERVADA.');return;}current=p;setupReview();$('moDealer').value=old?.dealer||'';$('moName').textContent=file.name;saveRecord({position:p,dealer:$('moDealer').value,finalized:false});status(p.review?'POSIÇÃO REGISTRADA · CONFIRA OS VALORES NA COMPOSIÇÃO COM O PDF ORIGINAL.':p.focused?'POSIÇÃO REGISTRADA · '+p.datesRead+' DATAS INÍCIO LIDAS · '+p.selectedCount+' APLICAÇÃO(ÕES) DA COMPETÊNCIA.':'POSIÇÃO REGISTRADA NO HISTÓRICO · '+p.rows.length+' TÍTULOS CONFERIDOS.');}catch(err){status('NÃO FOI POSSÍVEL PROCESSAR: '+err.message,true);}finally{busy=false;$('moDealer').disabled=false;e.target.value='';render();}});
 $('moDealer').addEventListener('input',()=>{if(current){try{saveRecord({position:current,dealer:$('moDealer').value,finalized:false});}catch(e){status('ERRO AO SALVAR RASCUNHO: '+e.message,true);}}render();});
 if($('moReview')){
  const fields=[['moReviewPrincipal','principal'],['moReviewIR','ir'],['moReviewIOF','iof'],['moReviewNet','net']];
