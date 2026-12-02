@@ -74,25 +74,55 @@ function monthlyCells(raw,expectedDate){
  if(tokens.length!==4||normalizeStart(tokens[0])!==expectedDate)return null;
  return {principal:amount(tokens[1]),ir:amount(tokens[2]),iof:amount(tokens[3])};
 }
+
+function reconcileTaxes(row,proof,iofCandidates){
+ const {gross,net,ir}=proof;
+ if(![gross,net,ir].every(n=>Number.isSafeInteger(n)&&n>=0)||ir!==row.ir)return row;
+ const expected=gross-net-ir;
+ if(expected<0||!Number.isSafeInteger(expected))return row;
+ if(row.iof===expected)return {...row,taxCheck:true};
+ // Never accept a majority OCR reading that contradicts the monetary identity.
+ // If the implied IOF is not independently read, show it as a suggestion requiring review.
+ const independentlyRead=iofCandidates.includes(expected);
+ return {...row,iof:expected,taxCheck:true,iofReconciled:true,iofNeedsConfirmation:!independentlyRead,partial:!!row.otherUncertain||!independentlyRead};
+}
+async function confirmedCell(worker,source,cell){
+ const vals=[];
+ for(const [psm,scale,threshold] of [['7',2,null],['8',3,null],['7',4,190]]){
+ const v=amount(await readStrip(worker,source,[cell],psm,scale,threshold));if(Number.isSafeInteger(v))vals.push(v);
+ if(vals.length>=2&&vals[0]===vals[1])break;
+ }
+ const value=vals.find(v=>vals.filter(x=>x===v).length>=2);
+ return {value:value??null,vals};
+}
+
 async function monthRow(worker,source,cells,date,pageNumber,rowNumber){
  // Apenas DATA INÍCIO e as três colunas solicitadas. Índices 15, 17, 18 da tabela.
  const required=[cells[1],cells[2],cells[4],cells[5]];
  let first=monthlyCells(await readStrip(worker,source,required,'7'),date);
  let second=monthlyCells(await readStrip(worker,source,required,'7',4,190),date);
- const row={id:'LINHA '+pageNumber+'/'+rowNumber,date};let uncertain=false;
+ const row={id:'LINHA '+pageNumber+'/'+rowNumber,date};let uncertain=false,otherUncertain=false;const iofCandidates=[first?.iof,second?.iof].filter(Number.isSafeInteger);
  for(const [i,k] of ['principal','ir','iof'].entries()){
  const v=first?.[k],w=second?.[k];
  if(Number.isSafeInteger(v)&&v===w){row[k]=v;continue;}
- const raw=await readStrip(worker,source,[required[i+1]],'7',3,175),z=amount(raw);
+ const raw=await readStrip(worker,source,[required[i+1]],'7',3,175),z=amount(raw);if(k==='iof'&&Number.isSafeInteger(z))iofCandidates.push(z);
  if(Number.isSafeInteger(z)&&(z===v||z===w)){row[k]=z;continue;}
- if(Number.isSafeInteger(v)&&!Number.isSafeInteger(w)&&!Number.isSafeInteger(z)){row[k]=v;uncertain=true;continue;}
- if(Number.isSafeInteger(w)&&!Number.isSafeInteger(v)&&!Number.isSafeInteger(z)){row[k]=w;uncertain=true;continue;}
- if(Number.isSafeInteger(z)&&!Number.isSafeInteger(v)&&!Number.isSafeInteger(w)){row[k]=z;uncertain=true;continue;}
- row[k]=null;uncertain=true;
+ if(Number.isSafeInteger(v)&&!Number.isSafeInteger(w)&&!Number.isSafeInteger(z)){row[k]=v;uncertain=true;if(k!=='iof')otherUncertain=true;continue;}
+ if(Number.isSafeInteger(w)&&!Number.isSafeInteger(v)&&!Number.isSafeInteger(z)){row[k]=w;uncertain=true;if(k!=='iof')otherUncertain=true;continue;}
+ if(Number.isSafeInteger(z)&&!Number.isSafeInteger(v)&&!Number.isSafeInteger(w)){row[k]=z;uncertain=true;if(k!=='iof')otherUncertain=true;continue;}
+ row[k]=null;uncertain=true;if(k!=='iof')otherUncertain=true;
  }
  // A identificação da aplicação é informativa, não é condição para calcular.
  const id=(await readStrip(worker,source,[cells[0]],'7')).replace(/\s/g,'');if(/^\d{10,16}$/.test(id))row.id=id;
- row.partial=uncertain;return row;
+ row.partial=uncertain;row.otherUncertain=otherUncertain;
+ // Gross and individual net are auxiliary evidence, never separate launch fields.
+ const evidence=[];for(const index of [3,6,4,5])evidence.push(await confirmedCell(worker,source,cells[index]));const [gross,net,ir,iof]=evidence;
+ if(ir.value!==null&&row.ir!==null&&ir.value!==row.ir){row.partial=true;row.otherUncertain=true;}
+ if(row.ir===null&&ir.value!==null){row.ir=ir.value;row.otherUncertain=true;}
+ const result=reconcileTaxes(row,{gross:gross.value,net:net.value,ir:ir.value},iofCandidates.concat(iof.vals));
+ if(!result.taxCheck&&iof.value!==null&&iof.value!==result.iof){result.partial=true;result.iofNeedsConfirmation=true;result.iof=null;}
+ if(!result.taxCheck)result.partial=true;
+ return result;
 }
 async function readFooter(worker,source,grid){
  const f=grid.footer,X=grid.columns;
@@ -169,7 +199,7 @@ function render(){
  const td=document.createElement('td'),b=document.createElement('button');b.textContent='ABRIR';b.disabled=busy;b.onclick=()=>{current=structuredClone(p);setupReview();$('moDealer').value=r.dealer||'';$('moName').textContent=p.file||'';status('COMPOSIÇÃO CARREGADA.');render();};td.append(b);tr.append(td);body.append(tr);}
 }
 $('moImport').onclick=()=>$('moPdf').click();
-$('moPdf').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file||busy)return;busy=true;$('moDealer').disabled=true;render();status('ARQUIVO RECEBIDO.');try{const p=await read(file),old=history[p.month];if(old&&old.finalized&&!confirm('SUBSTITUIR COMPOSIÇÃO FINALIZADA DE '+monthLabel(p.month)+'?')){status('COMPOSIÇÃO ANTERIOR PRESERVADA.');return;}current=p;setupReview();$('moDealer').value=old?.dealer||'';$('moName').textContent=file.name;saveRecord({position:p,dealer:$('moDealer').value,finalized:false});status(p.review?'POSIÇÃO REGISTRADA · CONFIRA OS VALORES NA COMPOSIÇÃO COM O PDF ORIGINAL.':p.focused?'POSIÇÃO REGISTRADA · '+p.datesRead+' DATAS INÍCIO LIDAS · '+p.selectedCount+' APLICAÇÃO(ÕES) DA COMPETÊNCIA.':'POSIÇÃO REGISTRADA NO HISTÓRICO · '+p.rows.length+' TÍTULOS CONFERIDOS.');}catch(err){status('NÃO FOI POSSÍVEL PROCESSAR: '+err.message,true);}finally{busy=false;$('moDealer').disabled=false;e.target.value='';render();}});
+$('moPdf').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file||busy)return;busy=true;$('moDealer').disabled=true;render();status('ARQUIVO RECEBIDO.');try{const p=await read(file),old=history[p.month];if(old&&old.finalized&&!confirm('SUBSTITUIR COMPOSIÇÃO FINALIZADA DE '+monthLabel(p.month)+'?')){status('COMPOSIÇÃO ANTERIOR PRESERVADA.');return;}current=p;setupReview();$('moDealer').value=old?.dealer||'';$('moName').textContent=file.name;saveRecord({position:p,dealer:$('moDealer').value,finalized:false});status(p.rows.some(r=>r.iofNeedsConfirmation)?'IOF SUGERIDO PELA CONFERÊNCIA BRUTO − IR − LÍQUIDO. CONFIRME COM O PDF ORIGINAL.':p.review?'POSIÇÃO REGISTRADA · CONFIRA OS VALORES NA COMPOSIÇÃO COM O PDF ORIGINAL.':p.focused?'POSIÇÃO REGISTRADA · '+p.datesRead+' DATAS INÍCIO LIDAS · '+p.selectedCount+' APLICAÇÃO(ÕES) DA COMPETÊNCIA.':'POSIÇÃO REGISTRADA NO HISTÓRICO · '+p.rows.length+' TÍTULOS CONFERIDOS.');}catch(err){status('NÃO FOI POSSÍVEL PROCESSAR: '+err.message,true);}finally{busy=false;$('moDealer').disabled=false;e.target.value='';render();}});
 $('moDealer').addEventListener('input',()=>{if(current){try{saveRecord({position:current,dealer:$('moDealer').value,finalized:false});}catch(e){status('ERRO AO SALVAR RASCUNHO: '+e.message,true);}}render();});
 if($('moReview')){
  const fields=[['moReviewPrincipal','principal'],['moReviewIR','ir'],['moReviewIOF','iof'],['moReviewNet','net']];
