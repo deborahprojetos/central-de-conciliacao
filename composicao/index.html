@@ -41,11 +41,11 @@
 <div class="cp-grid">
 <div class="cp-tile"><small>SALDO INICIAL</small><strong id="initial">—</strong><small id="initialSource"></small></div>
 <div class="cp-tile"><small>APLICAÇÃO</small><strong id="application">—</strong><button id="copyApplication" disabled>COPIAR</button></div>
-<div class="cp-tile"><small>IR/IOF PREVISTO</small><strong id="taxEstimate">—</strong></div>
-<div class="cp-tile"><small>VALOR LÍQUIDO</small><strong id="net">—</strong></div>
+<div class="cp-tile"><small>IR/IOF PREVISTO</small><small> · TOTAL DO PDF</small><strong id="taxEstimate">—</strong></div>
+<div class="cp-tile"><small>VALOR LÍQUIDO</small><small> · TOTAL DO PDF</small><strong id="net">—</strong></div>
 <div class="cp-tile"><small>SALDO FINAL BRUTO</small><strong id="gross">—</strong><button id="copyGross">COPIAR</button></div>
 </div>
-<div id="manualInitialBox" class="cp-row" style="margin-top:12px" hidden><label class="cp-field">SALDO INICIAL (INFORME O SALDO FINAL DO MÊS ANTERIOR)<input id="manualInitial" inputmode="decimal" placeholder="0,00"></label></div>
+<div id="manualInitialBox" class="cp-row" style="margin-top:12px" hidden><label class="cp-field"><span id="manualInitialLabel">SALDO INICIAL (INFORME O SALDO FINAL DO MÊS ANTERIOR)</span><input id="manualInitial" inputmode="decimal" placeholder="0,00"></label></div>
 </section>
 <section class="cp-box">
 <h2>VALORES PARA LANÇAMENTO</h2>
@@ -69,5 +69,5 @@
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
-<script src="app.js?v=20261202-4"></script>
+<script src="app.js?v=20261202-5"></script>
 </body></html>
