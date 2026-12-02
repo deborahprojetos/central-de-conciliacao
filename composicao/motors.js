@@ -193,11 +193,21 @@ function render(){
  const diff=difference();$('moDifference').textContent=money(diff);$('moDifference').className=diff===null?'':diff<0?'cp-negative':'cp-positive';$('moSave').disabled=busy||diff===null;
  const body=$('moRows');body.replaceChildren();for(const r of current.rows.filter(r=>dateKey(r.date).slice(0,7)===current.month)){const tr=document.createElement('tr');[r.date,r.id,fmt(r.principal),fmt(r.ir),fmt(r.iof)].forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.append(td);});body.append(tr);}
  }
- const body=$('moHistory');body.replaceChildren();const months=Object.keys(history).sort().reverse();$('moEmpty').hidden=months.length>0;
+ const body=$('moHistory');body.replaceChildren();const months=Object.keys(history).sort().reverse();$('moEmpty').hidden=months.length>0;if($('moClearHistory'))$('moClearHistory').disabled=busy||(!months.length&&!current);
  for(const m of months){const r=history[m],p=r.position,tr=document.createElement('tr');
  [monthLabel(m),fmt(p.principal),fmt(p.ir),fmt(p.iof),fmt(p.net),fmt(br(r.dealer)),fmt(r.finalized?p.net-br(r.dealer):null),r.finalized?'FINALIZADA':p.review&&!p.reviewConfirmed?'CONFERIR':'PENDENTE'].forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.append(td);});
  const td=document.createElement('td'),b=document.createElement('button');b.textContent='ABRIR';b.disabled=busy;b.onclick=()=>{current=structuredClone(p);setupReview();$('moDealer').value=r.dealer||'';$('moName').textContent=p.file||'';status('COMPOSIÇÃO CARREGADA.');render();};td.append(b);tr.append(td);body.append(tr);}
 }
+if($('moClearHistory'))$('moClearHistory').onclick=()=>{
+ if(busy)return;
+ if(!confirm('APAGAR TODO O HISTÓRICO DA MOTORS NESTE NAVEGADOR? ESTA AÇÃO NÃO ALTERA A FRANCE.'))return;
+ try{
+ localStorage.removeItem(KEY);history={};current=null;
+ for(const id of ['moPdf','moDealer','moReviewPrincipal','moReviewIR','moReviewIOF','moReviewNet'])$(id).value='';
+ $('moReviewCheck').checked=false;$('moName').textContent='';$('moRows').replaceChildren();
+ $('moSave').disabled=true;status('HISTÓRICO MOTORS LIMPO. IMPORTE UM NOVO PDF.');render();
+ }catch(e){status('NÃO FOI POSSÍVEL LIMPAR O HISTÓRICO: '+e.message,true);}
+};
 $('moImport').onclick=()=>$('moPdf').click();
 $('moPdf').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file||busy)return;busy=true;$('moDealer').disabled=true;render();status('ARQUIVO RECEBIDO.');try{const p=await read(file),old=history[p.month];if(old&&old.finalized&&!confirm('SUBSTITUIR COMPOSIÇÃO FINALIZADA DE '+monthLabel(p.month)+'?')){status('COMPOSIÇÃO ANTERIOR PRESERVADA.');return;}current=p;setupReview();$('moDealer').value=old?.dealer||'';$('moName').textContent=file.name;saveRecord({position:p,dealer:$('moDealer').value,finalized:false});status(p.rows.some(r=>r.iofNeedsConfirmation)?'IOF SUGERIDO PELA CONFERÊNCIA BRUTO − IR − LÍQUIDO. CONFIRME COM O PDF ORIGINAL.':p.review?'POSIÇÃO REGISTRADA · CONFIRA OS VALORES NA COMPOSIÇÃO COM O PDF ORIGINAL.':p.focused?'POSIÇÃO REGISTRADA · '+p.datesRead+' DATAS INÍCIO LIDAS · '+p.selectedCount+' APLICAÇÃO(ÕES) DA COMPETÊNCIA.':'POSIÇÃO REGISTRADA NO HISTÓRICO · '+p.rows.length+' TÍTULOS CONFERIDOS.');}catch(err){status('NÃO FOI POSSÍVEL PROCESSAR: '+err.message,true);}finally{busy=false;$('moDealer').disabled=false;e.target.value='';render();}});
 $('moDealer').addEventListener('input',()=>{if(current){try{saveRecord({position:current,dealer:$('moDealer').value,finalized:false});}catch(e){status('ERRO AO SALVAR RASCUNHO: '+e.message,true);}}render();});
