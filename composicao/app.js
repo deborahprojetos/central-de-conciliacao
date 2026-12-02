@@ -4,9 +4,9 @@ const $=id=>document.getElementById(id);
 const KEY='cf:composicao:france:v1';
 const fmt=n=>Number.isSafeInteger(n)?(n/100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
 const money=n=>Number.isSafeInteger(n)?'R$ '+fmt(n):'—';
-const numberPattern=/-?(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2}(?!\d|\s*%)/g;
+const numberPattern=/(?<![\d.,])-?\d+(?:[.,]\d{3})*,\d{2}(?!\d|\s*%)/g;
 function cents(s){const v=String(s??'').trim().replace(/\s|R\$/g,'');if(!/^-?(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{1,2})?$/.test(v))return null;const n=Math.round(Number(v.replace(/\./g,'').replace(',','.'))*100);return Number.isSafeInteger(n)?n:null;}
-function nums(s){return [...s.matchAll(numberPattern)].map(m=>cents(m[0]));}
+function nums(s){return [...s.replace(/§(?=\d)/g,'5').matchAll(numberPattern)].map(m=>{const v=m[0],i=v.lastIndexOf(',');return cents(v.slice(0,i).replace(/,/g,'.')+v.slice(i));});}
 function dateKey(d){const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(d||'');if(!m)return '';const day=+m[1],month=+m[2],year=+m[3],x=new Date(Date.UTC(year,month-1,day));return x.getUTCDate()===day&&x.getUTCMonth()===month-1&&x.getUTCFullYear()===year?m[3]+'-'+m[2]:'';}
 function prevMonth(m){let [y,n]=m.split('-').map(Number);return n===1?(y-1)+'-12':y+'-'+String(n-1).padStart(2,'0');}
 function label(m){return m.slice(5)+'/'+m.slice(0,4);}
@@ -35,6 +35,17 @@ function pdfLines(items){
  for(const item of items){if(!item.str.trim())continue;const x=item.transform[4],y=item.transform[5];let row=groups.find(r=>Math.abs(r.y-y)<2.0);if(!row){row={y,items:[]};groups.push(row);}row.items.push({x,text:item.str});}
  return groups.sort((a,b)=>b.y-a.y).map(r=>r.items.sort((a,b)=>a.x-b.x).map(i=>i.text).join(' ')).join('\n');
 }
+function cleanTable(canvas){
+ const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height,img=ctx.getImageData(0,0,w,h),d=img.data;
+ const dark=new Uint8Array(w*h),remove=new Uint8Array(w*h);
+ for(let i=0;i<dark.length;i++){const j=i*4;dark[i]=(d[j]*.299+d[j+1]*.587+d[j+2]*.114<180)?1:0;}
+ // Remove somente segmentos horizontais e verticais longos da grade.
+ const horizontal=Math.round(w*.026),vertical=Math.round(h*.020);
+ for(let y=0;y<h;y++){let x=0;while(x<w){while(x<w&&!dark[y*w+x])x++;const start=x;while(x<w&&dark[y*w+x])x++;if(x-start>=horizontal)remove.fill(1,y*w+start,y*w+x);}}
+ for(let x=0;x<w;x++){let y=0;while(y<h){while(y<h&&!dark[y*w+x])y++;const start=y;while(y<h&&dark[y*w+x])y++;if(y-start>=vertical)for(let k=start;k<y;k++)remove[k*w+x]=1;}}
+ for(let i=0;i<dark.length;i++){const v=dark[i]&&!remove[i]?0:255;const j=i*4;d[j]=d[j+1]=d[j+2]=v;d[j+3]=255;}
+ ctx.putImageData(img,0,0);
+}
 async function readPDF(file,progress){
  if(!window.pdfjsLib)throw Error('LEITOR PDF INDISPONÍVEL. VERIFIQUE A CONEXÃO.');
  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
@@ -57,6 +68,7 @@ async function readPDF(file,progress){
  const viewport=p.page.getViewport({scale:3,rotation:(p.page.rotate+(v.height>v.width?90:0))%360});
  const canvas=document.createElement('canvas');canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
  await p.page.render({canvasContext:canvas.getContext('2d'),viewport}).promise;
+ cleanTable(canvas);
  const result=await worker.recognize(canvas);ocr.push(result.data.text);canvas.width=0;canvas.height=0;
  }
  parsed=parse(ocr.join('\n'));parsed.ocr=true;
