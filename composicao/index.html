@@ -20,9 +20,7 @@
 <div id="francePanel">
 <section class="cp-box">
 <h2>FRANCE · SANTANDER RCI · LETRA DE CÂMBIO</h2>
-<div class="cp-grid">
-<label class="cp-drop">POSIÇÃO DO MÊS (PDF)<input id="currentPdf" type="file" accept=".pdf,application/pdf"><span id="currentName" class="cp-muted"></span></label>
-</div>
+<div class="cp-row"><div class="cp-drop"><input id="currentPdf" type="file" accept=".pdf,application/pdf" hidden><button type="button" class="cp-primary" id="importButton">IMPORTAR POSIÇÃO DO MÊS (PDF)</button> <span id="currentName" class="cp-muted" aria-live="polite"></span></div></div>
 <p id="message" class="cp-msg" role="status" aria-live="polite">INICIALIZANDO LEITOR. SE ESTA MENSAGEM PERSISTIR, ATUALIZE A PÁGINA.</p>
 </section>
 <section id="work" hidden>
@@ -45,7 +43,12 @@
 <div class="cp-tile"><small>VALOR LÍQUIDO</small><small> · TOTAL DO PDF</small><strong id="net">—</strong></div>
 <div class="cp-tile"><small>SALDO FINAL BRUTO</small><strong id="gross">—</strong><button id="copyGross">COPIAR</button></div>
 </div>
-<div id="manualInitialBox" class="cp-row" style="margin-top:12px" hidden><label class="cp-field"><span id="manualInitialLabel">SALDO INICIAL (INFORME O SALDO FINAL DO MÊS ANTERIOR)</span><input id="manualInitial" inputmode="decimal" placeholder="0,00"></label></div>
+<div id="manualInitialBox" style="margin-top:12px" hidden>
+<div class="cp-row"><div class="cp-drop"><input id="priorPdf" type="file" accept=".pdf,application/pdf" hidden><button type="button" class="cp-primary" id="priorButton">IMPORTAR PDF DO MÊS ANTERIOR</button></div><span class="cp-muted">SEM SALDO ANTERIOR NO HISTÓRICO.</span></div>
+<p id="priorStatus" class="cp-msg" role="status" aria-live="polite"></p>
+<div id="priorReview" hidden><p>CONFIRA OS DOIS TOTAIS DA POSIÇÃO ANTERIOR ANTES DE SALVAR.</p><div class="cp-grid"><label>IR/IOF PREVISTO<input id="priorTax" inputmode="decimal"></label><label>VALOR LÍQUIDO<input id="priorNet" inputmode="decimal"></label></div><button type="button" id="confirmPrior">CONFIRMAR TOTAIS E CALCULAR SALDO INICIAL</button></div>
+<details style="margin-top:10px"><summary>INFORMAR SALDO MANUALMENTE (OPCIONAL)</summary><label class="cp-field"><span id="manualInitialLabel">SALDO INICIAL</span><input id="manualInitial" inputmode="decimal" placeholder="0,00"></label></details>
+</div>
 </section>
 <section class="cp-box">
 <h2>VALORES PARA LANÇAMENTO</h2>
@@ -69,5 +72,5 @@
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
-<script src="app.js?v=20261202-5"></script>
+<script src="app.js?v=20261202-6"></script>
 </body></html>
