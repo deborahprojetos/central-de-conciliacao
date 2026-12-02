@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '2.8';
+  var VERSION = '2.9';
   var root = document.documentElement;
   root.classList.add('cf-shell');
 
@@ -23,6 +23,7 @@
     'itau-dealer': '<circle cx="8" cy="16" r="4"/><path d="M8 14v4m-2-2h4M14 7h7m-3.5-3.5L21 7l-3.5 3.5M14 13h7"/>',
     cielo: '<rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M7 15h4M16 13l2 2-2 2"/>',
     extrato: '<path d="M4 20V4m0 16h17M8 15l4-4 3 2 5-7M17 6h3v3"/>',
+    composicao: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2m4 0h2m-8 4h2m4 0h2m-8 3h2m4 0h2"/>',
     sair: '<path d="M14 4h5v16h-5M10 8l-4 4 4 4m-4-4h11"/>',
     recolher: '<path d="M15 6l-6 6 6 6"/>',
     menu: '<path d="M4 7h16M4 12h16M4 17h16"/>'
@@ -36,7 +37,8 @@
     { id: 'itau-mvp', group: 'Conciliações', label: 'Análise de pagamentos', short: 'Pagamentos', path: 'itau-mvp/' },
     { id: 'itau-dealer', group: 'Conciliações', label: 'Conciliação Cobrança', short: 'Cobrança', path: 'itau-dealer/' },
     { id: 'extrato', group: 'Conciliações', label: 'Extrato do mês', short: 'Extrato', path: 'extrato/' },
-    { id: 'cielo', group: 'Cartões', label: 'Antecipação Cielo', short: 'Antecipação Cielo', path: 'cielo/?v=48.4' }
+    { id: 'cielo', group: 'Cartões', label: 'Antecipação Cielo', short: 'Antecipação Cielo', path: 'cielo/?v=48.4' },
+    { id: 'composicao', group: 'Aplicações', label: 'COMPOSIÇÃO', short: 'Composição', path: 'composicao/' }
   ];
 
   /* ---------------- Empresas (v2.3) ---------------- */
