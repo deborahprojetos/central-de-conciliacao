@@ -41,18 +41,18 @@ function reviewParse(text,expectedRows){
  const dates=[...new Set([...t.matchAll(/PORTFOLIO\s+DE\s+LETRA\s+DE\s+CAMBIO\s+EM\s+(\d{2}\/\d{2}\/\d{4})/g)].map(m=>m[1]))];
  if(dates.length!==1||!dateKey(dates[0])||!/NASA\s+MOTORS\s+LTDA/.test(t)||!t.replace(/\D/g,'').includes('26452796000107'))throw Error('DATA E EMPRESA NÃO CONFIRMADAS.');
  const date=dates[0],day=dateKey(date),month=day.slice(0,7),rows=[],footer=[];
- let bad=0,recognized=0;
+ let bad=0,recognized=0,monthlyBad=0;const ids=new Set();
  for(const line of t.split(/\r?\n/)){
  const l=line.trim().replace(/[|:;]/g,' ').replace(/\s+/g,' ');
  if(/^TOTAL\b/.test(l)){footer.push(l.replace(/^TOTAL\s*/,'').split(' '));continue;}
  const m=l.match(/^(\d{10,16})\s+(\d{2}\/?\d{2}\/\d{4})\s+(.+)$/);if(!m)continue;
- recognized++;
+ recognized++;ids.add(m[1]);
  const dt=m[2].replace(/^(\d{2})(\d{2}\/)/,'$1/$2'),key=dateKey(dt);
  if(!key||key>day){bad++;continue;}
  try{const a=numericCells(m[3].split(' '),true);rows.push({id:m[1],date:dt,principal:a[0],gross:a[1],ir:a[2],iof:a[3],net:a[4]});}
- catch(e){bad++;}
+ catch(e){if(key.slice(0,7)===month)monthlyBad++;}
  }
- const complete=recognized===expectedRows&&bad===0&&rows.length===expectedRows&&new Set(rows.map(r=>r.id)).size===rows.length;
+ const complete=recognized===expectedRows&&bad===0&&monthlyBad===0&&ids.size===expectedRows;
  const fresh=rows.filter(r=>dateKey(r.date).slice(0,7)===month),sum=k=>fresh.reduce((n,r)=>n+r[k],0);
  const net=footer.length===1&&footer[0].length===5?us(footer[0][4]):null;
  return {month,date,rows,principal:complete?sum('principal'):null,ir:complete?sum('ir'):null,iof:complete?sum('iof'):null,net,review:true,reviewConfirmed:false,expectedRows};
@@ -87,13 +87,68 @@ function makeMontage(canvas){
  draw(footer,16,y+12);
  return {canvas:out,count:rows.length,footer,columns:X,rows,header};
 }
+
+function normalizeStart(raw){
+ const s=String(raw||'').replace(/\s/g,'').replace(/[|Il]/g,'1').replace(/O/gi,'0');
+ if(!/^[\d/.-]+$/.test(s))return null;
+ const digits=s.replace(/\D/g,'');if(digits.length!==8)return null;
+ const date=digits.slice(0,2)+'/'+digits.slice(2,4)+'/'+digits.slice(4);
+ return dateKey(date)?date:null;
+}
+function reference(text){
+ const t=text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
+ const dates=[...new Set([...t.matchAll(/PORTFOLIO\s+DE\s+LETRA\s+DE\s+CAMBIO\s+EM\s+(\d{2}\/\d{2}\/\d{4})/g)].map(m=>m[1]))];
+ if(dates.length!==1||!dateKey(dates[0])||!/NASA\s+MOTORS\s+LTDA/.test(t)||!t.replace(/\D/g,'').includes('26452796000107'))return null;
+ return {date:dates[0],month:dateKey(dates[0]).slice(0,7)};
+}
+async function cellText(worker,source,c,whitelist,scale=3){
+ const out=document.createElement('canvas');out.width=Math.ceil(c.w*scale)+32;out.height=Math.ceil(c.h*scale)+32;
+ const ctx=out.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,out.width,out.height);ctx.drawImage(source,c.x,c.y,c.w,c.h,16,16,c.w*scale,c.h*scale);
+ const im=ctx.getImageData(0,0,out.width,out.height);
+ for(let j=0;j<im.data.length;j+=4){const n=im.data[j]*.299+im.data[j+1]*.587+im.data[j+2]*.114<175?0:255;im.data[j]=im.data[j+1]=im.data[j+2]=n;}ctx.putImageData(im,0,0);
+ try{await worker.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:whitelist});return (await worker.recognize(out)).data.text.trim().replace(/\s+/g,'');}finally{out.width=0;}
+}
+async function readStartRows(worker,canvas,crop,ref,pageNumber){
+ const results=[];
+ try{
+ for(let i=0;i<crop.rows.length;i++){
+ const cells=crop.rows[i];status('CONFERINDO DATA INÍCIO · LINHA '+(i+1)+' DE '+crop.rows.length+' · PÁGINA '+pageNumber);
+ let date=normalizeStart(await cellText(worker,canvas,cells[1],'0123456789/'));
+ if(!date||dateKey(date)>dateKey(ref.date))date=normalizeStart(await cellText(worker,canvas,cells[1],'0123456789/',4));
+ const key=date&&dateKey(date);
+ if(!key||key>dateKey(ref.date)){results.push({date:null});continue;}
+ if(key.slice(0,7)!==ref.month){results.push({date});continue;}
+ const id=await cellText(worker,canvas,cells[0],'0123456789');
+ const values=[];for(const c of cells.slice(2))values.push(await cellText(worker,canvas,c,'0123456789,.'));
+ let row=null;
+ try{const a=numericCells(values,true);row={id:/^\d{10,16}$/.test(id)?id:'LINHA '+pageNumber+'/'+(i+1),date,principal:a[0],gross:a[1],ir:a[2],iof:a[3],net:a[4]};}catch(e){}
+ results.push({date,row});
+ }
+ return results;
+ }finally{await worker.setParameters({tessedit_pageseg_mode:'6',tessedit_char_whitelist:''});}
+}
+function targetedPosition(ref,results,totalText,expectedRows){
+ const rows=results.filter(r=>r.row).map(r=>r.row),selected=results.filter(r=>r.date&&dateKey(r.date).slice(0,7)===ref.month);
+ const complete=results.length===expectedRows&&results.every(r=>r.date)&&selected.every(r=>r.row);
+ let net=null,verifiedTotal=false;
+ const line=totalText.split(/\r?\n/).map(l=>l.trim()).filter(l=>/^TOTAL\b/i.test(l)).pop();
+ if(line){
+ const tokens=line.replace(/^TOTAL\s*/i,'').split(/\s+/);
+ if(tokens.length===5){try{net=numericCells(tokens,false)[4];verifiedTotal=true;}catch(e){net=us(tokens[4]);}}
+ }
+ const sum=k=>rows.reduce((n,r)=>n+r[k],0);
+ // A leitura focada não audita toda a carteira. Valores só ficam livres após validação
+ // das datas e das linhas da competência, com conferência do rodapé.
+ return {...ref,rows,principal:complete?sum('principal'):null,ir:complete?sum('ir'):null,iof:complete?sum('iof'):null,net,review:!(complete&&verifiedTotal),reviewConfirmed:false,expectedRows,focused:true,datesRead:results.filter(r=>r.date).length,selectedCount:selected.length};
+}
+
 async function read(file){
  if(!window.pdfjsLib||!window.Tesseract)throw Error('LEITOR PDF/OCR INDISPONÍVEL.');
  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
  const task=pdfjsLib.getDocument({data:await file.arrayBuffer(),isEvalSupported:false});let worker;
  try{
  const pdf=await task.promise;worker=await Tesseract.createWorker('eng',1);await worker.setParameters({tessedit_pageseg_mode:'6'});
- const attempts=[];
+ const attempts=[];let targeted=[],targetRef=null,targetText='',targetCount=0;
  for(const scale of [4,5]){
  let texts=[],count=0;
  for(let i=1;i<=pdf.numPages;i++){
@@ -126,14 +181,16 @@ async function read(file){
  if(totalLine)text=text.split(/\r?\n/).filter(l=>!/^\s*TOTAL\b/i.test(l)).concat(totalLine).join('\n');
  foot.width=0;
  }
+ if(scale===5){const ref=reference(text)||reference(attempts[0]?.text||'');if(ref){if(targetRef&&targetRef.date!==ref.date)throw Error('DATAS DO PORTFÓLIO DIVERGENTES.');targetRef=ref;targeted.push(...await readStartRows(worker,canvas,crop,ref,i));targetCount+=crop.count;targetText+='\n'+text;}}
  texts.push(text);canvas.width=0;crop.canvas.width=0;
  }
  const text=texts.join('\n');attempts.push({text,count});
  try{const p=parse(text,count);p.file=file.name;return p;}catch(e){if(scale===4)continue;}
  }
- const candidates=[];for(const a of attempts){try{candidates.push(reviewParse(a.text,a.count));}catch(e){}}
+ if(targetRef&&targeted.length){const p=targetedPosition(targetRef,targeted,targetText,targetCount);if(!p.review){p.file=file.name;return p;}}
+ const candidates=[];if(targetRef&&targeted.length)candidates.push(targetedPosition(targetRef,targeted,targetText,targetCount));for(const a of attempts){try{candidates.push(reviewParse(a.text,a.count));}catch(e){}}
  if(!candidates.length)throw Error('NÃO FOI POSSÍVEL CONFIRMAR A DATA DO PORTFÓLIO E A EMPRESA. ENVIE UMA CÓPIA MAIS NÍTIDA.');
- candidates.sort((a,b)=>Number(b.net!==null)-Number(a.net!==null)||Number(b.principal!==null)-Number(a.principal!==null)||b.rows.length-a.rows.length);
+ candidates.sort((a,b)=>Number(b.principal!==null)-Number(a.principal!==null)||Number(b.net!==null)-Number(a.net!==null)||Number(!!b.focused)-Number(!!a.focused)||b.rows.length-a.rows.length);
  const p=candidates[0];p.file=file.name;return p;
  }finally{if(worker)await worker.terminate();await task.destroy();}
 }
@@ -158,7 +215,7 @@ function render(){
  const td=document.createElement('td'),b=document.createElement('button');b.textContent='ABRIR';b.disabled=busy;b.onclick=()=>{current=structuredClone(p);setupReview();$('moDealer').value=r.dealer||'';$('moName').textContent=p.file||'';status('COMPOSIÇÃO CARREGADA.');render();};td.append(b);tr.append(td);body.append(tr);}
 }
 $('moImport').onclick=()=>$('moPdf').click();
-$('moPdf').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file||busy)return;busy=true;$('moDealer').disabled=true;render();status('ARQUIVO RECEBIDO.');try{const p=await read(file),old=history[p.month];if(old&&old.finalized&&!confirm('SUBSTITUIR COMPOSIÇÃO FINALIZADA DE '+monthLabel(p.month)+'?')){status('COMPOSIÇÃO ANTERIOR PRESERVADA.');return;}current=p;setupReview();$('moDealer').value=old?.dealer||'';$('moName').textContent=file.name;saveRecord({position:p,dealer:$('moDealer').value,finalized:false});status(p.review?'POSIÇÃO REGISTRADA · CONFIRA OS CAMPOS DESTACADOS COM O PDF ORIGINAL.':'POSIÇÃO REGISTRADA NO HISTÓRICO · '+p.rows.length+' TÍTULOS CONFERIDOS.');}catch(err){status('NÃO FOI POSSÍVEL PROCESSAR: '+err.message,true);}finally{busy=false;$('moDealer').disabled=false;e.target.value='';render();}});
+$('moPdf').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file||busy)return;busy=true;$('moDealer').disabled=true;render();status('ARQUIVO RECEBIDO.');try{const p=await read(file),old=history[p.month];if(old&&old.finalized&&!confirm('SUBSTITUIR COMPOSIÇÃO FINALIZADA DE '+monthLabel(p.month)+'?')){status('COMPOSIÇÃO ANTERIOR PRESERVADA.');return;}current=p;setupReview();$('moDealer').value=old?.dealer||'';$('moName').textContent=file.name;saveRecord({position:p,dealer:$('moDealer').value,finalized:false});status(p.review?'POSIÇÃO REGISTRADA · CONFIRA OS CAMPOS DESTACADOS COM O PDF ORIGINAL.':p.focused?'POSIÇÃO REGISTRADA · '+p.datesRead+' DATAS INÍCIO LIDAS · '+p.selectedCount+' APLICAÇÃO(ÕES) DA COMPETÊNCIA.':'POSIÇÃO REGISTRADA NO HISTÓRICO · '+p.rows.length+' TÍTULOS CONFERIDOS.');}catch(err){status('NÃO FOI POSSÍVEL PROCESSAR: '+err.message,true);}finally{busy=false;$('moDealer').disabled=false;e.target.value='';render();}});
 $('moDealer').addEventListener('input',()=>{if(current){try{saveRecord({position:current,dealer:$('moDealer').value,finalized:false});}catch(e){status('ERRO AO SALVAR RASCUNHO: '+e.message,true);}}render();});
 if($('moReview')){
  const fields=[['moReviewPrincipal','principal'],['moReviewIR','ir'],['moReviewIOF','iof'],['moReviewNet','net']];
