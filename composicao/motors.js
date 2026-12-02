@@ -8,7 +8,7 @@ function br(s){s=String(s??'').trim();if(!/^-?(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{
 function us(s){if(!/^(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2}$/.test(s))return null;return Math.round(Number(s.replace(/,/g,''))*100);}
 function dateKey(s){const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s);if(!m)return null;const d=new Date(Date.UTC(+m[3],+m[2]-1,+m[1]));return d.getUTCDate()===+m[1]&&d.getUTCMonth()===+m[2]-1?m[3]+'-'+m[2]+'-'+m[1]:null;}
 function bands(points){const out=[];for(const v of points){const last=out[out.length-1];if(last&&v-last[1]<=2)last[1]=v;else out.push([v,v]);}return out;}
-function locateGrid(canvas){
+function locateGridStrict(canvas){
  const w=canvas.width,h=canvas.height,ctx=canvas.getContext('2d'),d=ctx.getImageData(0,0,w,h).data,dark=new Uint8Array(w*h);
  for(let i=0;i<dark.length;i++){let j=i*4;dark[i]=d[j]*.299+d[j+1]*.587+d[j+2]*.114<170?1:0;}
  const ys=[];
@@ -29,6 +29,82 @@ function locateGrid(canvas){
  const header={x:X[3][0],y:Math.max(0,top-Math.round(h*.15)),w:X[20][1]-X[3][0],h:Math.min(top,Math.round(h*.15))-4};
  const footer={x:Math.max(0,X[13][0]),y:bottom+3,w:Math.min(w,X[20][1]+Math.round(w*.025))-Math.max(0,X[13][0]),h:Math.min(h-bottom-3,Math.round(h*.065))};
  return {count:rows.length,footer,columns:X,rows,header};
+}
+
+
+/* A impressão do Outlook pode clarear, interromper ou reduzir a grade.
+   O modo alternativo exige alinhamento consistente e as 20 colunas do modelo;
+   não inventa coordenadas nem aceita valores sem revisão. */
+function locateGridAdaptive(canvas){
+ const w=canvas.width,h=canvas.height,d=canvas.getContext('2d').getImageData(0,0,w,h).data;
+ const luminance=new Uint8Array(w*h);
+ for(let i=0;i<luminance.length;i++){const j=i*4;luminance[i]=Math.round(d[j]*.299+d[j+1]*.587+d[j+2]*.114);}
+ const gap=Math.max(2,Math.round(w*.0025)),align=Math.max(5,Math.round(w*.012));
+ for(const threshold of [170,195,215,235]){
+  const rules=[];
+  for(let y=0;y<h;y++){
+   let start=-1,last=-1,ink=0,best=null;
+   const finish=()=>{const span=last-start+1;if(start>=0&&span>=w*.30&&ink/span>=.70&&(!best||span>best.span))best={y,left:start,right:last,span};};
+   for(let x=0;x<w;x++){
+    if(luminance[y*w+x]<threshold){
+     if(start<0||x-last>gap+1){finish();start=x;ink=0;}
+     last=x;ink++;
+    }
+   }
+   finish();if(best)rules.push(best);
+  }
+  const groups=[];
+  for(const r of rules){
+   let g=groups.find(g=>Math.abs(g.left-r.left)<=align&&Math.abs(g.right-r.right)<=align);
+   if(!g){g={left:r.left,right:r.right,ys:[]};groups.push(g);}
+   g.ys.push(r.y);
+  }
+  groups.sort((a,b)=>b.ys.length-a.ys.length);
+  for(const g of groups){
+   const Y=bands(g.ys);if(Y.length<3)continue;
+   const top=Y[0][0],bottom=Y[Y.length-1][1],span=bottom-top+1;
+   if(span<Math.max(18,h*.025))continue;
+   const intervals=[];
+   for(let i=0;i<Y.length-1;i++){
+    const y=Y[i][1]+2,b=Y[i+1][0]-1,hh=b-y;
+    if(hh>=5&&hh<=h*.06)intervals.push({y,b,hh});
+   }
+   if(!intervals.length)continue;
+   const total=intervals.reduce((n,r)=>n+r.hh,0),xs=[];
+   for(let x=Math.max(0,g.left-align);x<=Math.min(w-1,g.right+align);x++){
+    let count=0,covered=0;
+    for(const r of intervals){
+     let dark=0;for(let y=r.y;y<r.b;y++)if(luminance[y*w+x]<threshold)dark++;
+     if(dark>=r.hh*.65){count+=dark;covered++;}
+    }
+    if(count>=total*.22&&covered>=Math.max(1,Math.ceil(intervals.length*.25)))xs.push(x);
+   }
+   const X=bands(xs);
+   if(X.length!==21||Math.abs(X[0][0]-g.left)>align||Math.abs(X[20][1]-g.right)>align)continue;
+   if(X.some((x,i)=>i>0&&x[0]-X[i-1][1]<Math.max(5,w*.003)))continue;
+   const rows=[],cols=[0,1,15,16,17,18,19];
+   for(const r of intervals){
+    const cells=cols.map(c=>({x:X[c][1]+2,y:r.y,w:X[c+1][0]-X[c][1]-3,h:r.hh}));
+    if(cells.some(c=>c.w<3))continue;
+    // Exclude blank spacer and continuation rows. Relative ink threshold
+    // works even when the entire report is printed at a smaller scale.
+    const populated=cells.slice(0,2).every(c=>{
+     let ink=0;for(let y=c.y;y<c.y+c.h;y++)for(let x=c.x;x<c.x+c.w;x++)if(luminance[y*w+x]<170)ink++;
+     return ink>=Math.max(8,c.w*c.h*.012);
+    });
+    if(populated)rows.push(cells);
+   }
+   if(!rows.length)continue;
+   const header={x:Math.max(0,X[0][0]),y:Math.max(0,top-Math.round(h*.22)),w:X[20][1]-X[0][0]+1,h:Math.min(top,Math.round(h*.22))-2};
+   const footer={x:Math.max(0,X[13][0]),y:bottom+2,w:Math.min(w,X[20][1]+Math.round(w*.025))-X[13][0],h:Math.min(h-bottom-2,Math.round(h*.10))};
+   if(header.h<1||footer.h<1)continue;
+   return {count:rows.length,footer,columns:X,rows,header,adaptive:true};
+  }
+ }
+ throw Error('GRADE DA TABELA NÃO LOCALIZADA. NÃO FOI POSSÍVEL VALIDAR AS COLUNAS DA MOTORS.');
+}
+function locateGrid(canvas){
+ try{return locateGridStrict(canvas);}catch(err){return locateGridAdaptive(canvas);}
 }
 
 function normalizeStart(raw){
@@ -213,13 +289,13 @@ async function read(file){
  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
  const task=pdfjsLib.getDocument({data:await file.arrayBuffer(),isEvalSupported:false});let worker;
  try{
- const pdf=await task.promise;worker=await Tesseract.createWorker('eng',1);let ref=null,dates=[],rows=[],footers=[],dateAudit=[];
+ const pdf=await task.promise;worker=await Tesseract.createWorker('eng',1);let ref=null,dates=[],rows=[],footers=[],dateAudit=[],usedAdaptive=false;
  for(let i=1;i<=pdf.numPages;i++){
  status('LOCALIZANDO TABELA · PÁGINA '+i+' DE '+pdf.numPages);
  const page=await pdf.getPage(i),vp=page.getViewport({scale:4}),canvas=document.createElement('canvas');canvas.width=Math.ceil(vp.width);canvas.height=Math.ceil(vp.height);
  try{
  await page.render({canvasContext:canvas.getContext('2d'),viewport:vp}).promise;
- const grid=locateGrid(canvas);
+ const grid=locateGrid(canvas);usedAdaptive=usedAdaptive||!!grid.adaptive;
  const header=await readStrip(worker,canvas,[grid.header],'6',1,null);
  const found=reference(header)||reference(await readStrip(worker,canvas,[grid.header],'6',2,175));
  if(found){if(ref&&ref.date!==found.date)throw Error('DATAS DO PORTFÓLIO DIVERGENTES.');ref=found;}
@@ -238,7 +314,7 @@ async function read(file){
  if(i===pdf.numPages){status('LENDO VALOR LÍQUIDO TOTAL');const f=await readFooter(worker,canvas,grid);if(f)footers.push(f);}
  }finally{canvas.width=0;}
  }
- const p=composePosition(ref,dates,rows,footers.length===1?footers[0]:null);p.file=file.name;p.dateAudit=dateAudit;p.selectedCount=rows.length;return p;
+ const p=composePosition(ref,dates,rows,footers.length===1?footers[0]:null);if(usedAdaptive){p.review=true;p.adaptive=true;}p.file=file.name;p.dateAudit=dateAudit;p.selectedCount=rows.length;return p;
  }finally{if(worker)await worker.terminate();await task.destroy();}
 }
 let history={};try{history=JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(e){}
