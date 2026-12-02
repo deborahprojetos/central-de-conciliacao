@@ -28,7 +28,30 @@
 <body>
 <main class="comp" data-company-filter>
 <div class="cp-top"><h1>COMPOSIÇÃO</h1><div class="cp-tabs" aria-label="EMPRESA"><button id="france" aria-pressed="true">FRANCE</button><button id="motors" aria-pressed="false">MOTORS</button></div></div>
-<section id="motorsPanel" class="cp-box" hidden><h2>MOTORS</h2><p>MODELO A DEFINIR APÓS A VALIDAÇÃO DA FRANCE.</p></section>
+<section id="motorsPanel" hidden>
+<section class="cp-box">
+<div class="cp-toolbar"><h2>HYUNDAI FINANCIAMENTOS · LETRA DE CÂMBIO</h2><div class="cp-drop"><input id="moPdf" type="file" accept=".pdf,application/pdf" hidden><button id="moImport" type="button" class="cp-primary">IMPORTAR PDF</button><span id="moName" class="cp-muted"></span></div></div>
+<p id="moMessage" class="cp-msg cp-importstatus" role="status" aria-live="polite">CARREGUE O PORTFÓLIO DO MÊS.</p>
+</section>
+<section id="moWork" hidden>
+<section class="cp-box">
+<div class="cp-workhead"><div><h2 id="moPeriod"></h2><span id="moDate" class="cp-muted"></span></div></div>
+<section class="cp-pdf-totals"><h2>POSIÇÃO ATUALIZADA · TOTAL DO PDF</h2><div class="cp-total-item cp-total-final"><span>VALOR LÍQUIDO</span><strong id="moNet">—</strong></div></section>
+<div class="cp-layout">
+<div class="cp-ledger"><h2>APLICAÇÕES INICIADAS NA COMPETÊNCIA</h2>
+<div class="cp-ledger-row"><span>VALOR PRINCIPAL</span><strong id="moPrincipal">—</strong></div>
+<div class="cp-ledger-row"><span>IR</span><strong id="moIR">—</strong></div>
+<div class="cp-ledger-row"><span>IOF</span><strong id="moIOF">—</strong></div>
+<div class="cp-ledger-row"><label for="moDealer">SALDO DEALER</label><input id="moDealer" inputmode="decimal" placeholder="0,00"></div>
+</div>
+<div class="cp-side"><div class="cp-result"><small>DIFERENÇA · VALOR LÍQUIDO − SALDO DEALER</small><strong id="moDifference">—</strong></div></div>
+</div>
+<div class="cp-actions"><button id="moSave" class="cp-primary" disabled>FINALIZAR COMPOSIÇÃO</button></div>
+</section>
+<section class="cp-box"><details><summary>APLICAÇÕES DA COMPETÊNCIA / CONFERÊNCIA</summary><div class="cp-table"><table><thead><tr><th>DATA INÍCIO</th><th>APLICAÇÃO</th><th>VALOR PRINCIPAL</th><th>IR</th><th>IOF</th></tr></thead><tbody id="moRows"></tbody></table></div></details></section>
+</section>
+<section class="cp-box"><h2>HISTÓRICO MOTORS</h2><p class="cp-muted">POSIÇÕES REGISTRADAS AUTOMATICAMENTE NESTE NAVEGADOR.</p><div class="cp-table"><table><thead><tr><th>COMPETÊNCIA</th><th>VALOR PRINCIPAL</th><th>IR</th><th>IOF</th><th>VALOR LÍQUIDO</th><th>SALDO DEALER</th><th>DIFERENÇA</th><th>STATUS</th><th>AÇÃO</th></tr></thead><tbody id="moHistory"></tbody></table></div><p id="moEmpty" class="cp-muted">NENHUMA COMPOSIÇÃO SALVA.</p></section>
+</section>
 <div id="francePanel">
 <section class="cp-box">
 <div class="cp-toolbar"><div><h2>SANTANDER RCI · LETRA DE CÂMBIO</h2></div><div class="cp-drop"><input id="currentPdf" type="file" accept=".pdf,application/pdf" hidden><button type="button" class="cp-primary" id="importButton">IMPORTAR PDF</button> <span id="currentName" class="cp-muted" aria-live="polite"></span></div></div>
@@ -87,4 +110,5 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 <script src="app.js?v=20261202-7"></script>
+<script src="motors.js?v=20261202-1"></script>
 </body></html>
