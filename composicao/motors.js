@@ -7,58 +7,8 @@ const monthLabel=m=>m.slice(5)+'/'+m.slice(0,4);
 function br(s){s=String(s??'').trim();if(!/^-?(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{1,2})?$/.test(s))return null;const n=Math.round(Number(s.replace(/\./g,'').replace(',','.'))*100);return Number.isSafeInteger(n)?n:null;}
 function us(s){if(!/^(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2}$/.test(s))return null;return Math.round(Number(s.replace(/,/g,''))*100);}
 function dateKey(s){const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s);if(!m)return null;const d=new Date(Date.UTC(+m[3],+m[2]-1,+m[1]));return d.getUTCDate()===+m[1]&&d.getUTCMonth()===+m[2]-1?m[3]+'-'+m[2]+'-'+m[1]:null;}
-function numericCells(tokens,allowRepair){
- if(tokens.length!==5)throw Error('COLUNAS DA POSIÇÃO ATUALIZADA NÃO IDENTIFICADAS.');
- const a=tokens.map(v=>{const n=us(v);if(n!==null)return n;if(/^\d{3,12}$/.test(v))return Number(v);return null;});
- if(a.some(n=>!Number.isSafeInteger(n)||n<0)||a[1]-a[2]-a[3]!==a[4])throw Error('VALORES DA POSIÇÃO NÃO CONFEREM: '+tokens.join(' '));
- return a;
-}
-function parse(text,expectedRows){
- const t=text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
- const dates=[...new Set([...t.matchAll(/PORTFOLIO\s+DE\s+LETRA\s+DE\s+CAMBIO\s+EM\s+(\d{2}\/\d{2}\/\d{4})/g)].map(m=>m[1]))];
- if(dates.length!==1||!dateKey(dates[0]))throw Error('DATA DO PORTFÓLIO NÃO IDENTIFICADA COM SEGURANÇA.');
- if(!/NASA\s+MOTORS\s+LTDA/.test(t)||!t.replace(/\D/g,'').includes('26452796000107'))throw Error('RELATÓRIO NÃO IDENTIFICADO COMO NASA MOTORS.');
- const date=dates[0],day=dateKey(date),month=day.slice(0,7),rows=[],totals=[];
- for(const line of t.split(/\r?\n/)){
- const l=line.trim().replace(/[|:;]/g,' ').replace(/\s+/g,' ');
- if(/^TOTAL\b/.test(l)){
- const v=l.replace(/^TOTAL\s*/,'').split(' ').filter(Boolean);totals.push(numericCells(v,false));continue;}
- const m=l.match(/^(\d{10,16})\s+(\d{2}\/?\d{2}\/\d{4})\s+(.+)$/);if(!m)continue;
- const dt=m[2].replace(/^(\d{2})(\d{2}\/)/,'$1/$2'),key=dateKey(dt);
- if(!key||key>day)throw Error('DATA INÍCIO INVÁLIDA: '+dt);
- const a=numericCells(m[3].split(' '),true);
- rows.push({id:m[1],date:dt,principal:a[0],gross:a[1],ir:a[2],iof:a[3],net:a[4]});
- }
- if(!rows.length||rows.length!==expectedRows||new Set(rows.map(r=>r.id)).size!==rows.length)throw Error('NÃO FOI POSSÍVEL CONFERIR TODAS AS APLICAÇÕES ('+rows.length+' DE '+expectedRows+').');
- if(totals.length!==1)throw Error('LINHA TOTAL DO RELATÓRIO NÃO IDENTIFICADA.');
- const total=totals[0],keys=['principal','gross','ir','iof','net'];
- if(keys.some((k,i)=>rows.reduce((s,r)=>s+r[k],0)!==total[i]))throw Error('SOMA DAS APLICAÇÕES DIVERGE DOS TOTAIS DO PDF.');
- const fresh=rows.filter(r=>dateKey(r.date).slice(0,7)===month),sum=k=>fresh.reduce((s,r)=>s+r[k],0);
- return {month,date,rows,principal:sum('principal'),ir:sum('ir'),iof:sum('iof'),net:total[4],totalPrincipal:total[0],totalGross:total[1],totalIR:total[2],totalIOF:total[3]};
-}
-function reviewParse(text,expectedRows){
- const t=text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
- const dates=[...new Set([...t.matchAll(/PORTFOLIO\s+DE\s+LETRA\s+DE\s+CAMBIO\s+EM\s+(\d{2}\/\d{2}\/\d{4})/g)].map(m=>m[1]))];
- if(dates.length!==1||!dateKey(dates[0])||!/NASA\s+MOTORS\s+LTDA/.test(t)||!t.replace(/\D/g,'').includes('26452796000107'))throw Error('DATA E EMPRESA NÃO CONFIRMADAS.');
- const date=dates[0],day=dateKey(date),month=day.slice(0,7),rows=[],footer=[];
- let bad=0,recognized=0,monthlyBad=0;const ids=new Set();
- for(const line of t.split(/\r?\n/)){
- const l=line.trim().replace(/[|:;]/g,' ').replace(/\s+/g,' ');
- if(/^TOTAL\b/.test(l)){footer.push(l.replace(/^TOTAL\s*/,'').split(' '));continue;}
- const m=l.match(/^(\d{10,16})\s+(\d{2}\/?\d{2}\/\d{4})\s+(.+)$/);if(!m)continue;
- recognized++;ids.add(m[1]);
- const dt=m[2].replace(/^(\d{2})(\d{2}\/)/,'$1/$2'),key=dateKey(dt);
- if(!key||key>day){bad++;continue;}
- try{const a=numericCells(m[3].split(' '),true);rows.push({id:m[1],date:dt,principal:a[0],gross:a[1],ir:a[2],iof:a[3],net:a[4]});}
- catch(e){if(key.slice(0,7)===month){monthlyBad++;const v=m[3].split(' ').map(us);if(v.length===5&&[0,2,3].every(k=>Number.isSafeInteger(v[k])&&v[k]>=0))rows.push({id:m[1],date:dt,principal:v[0],gross:v[1],ir:v[2],iof:v[3],net:v[4],partial:true});}}
- }
- const complete=recognized===expectedRows&&bad===0&&monthlyBad===0&&ids.size===expectedRows;
- const fresh=rows.filter(r=>dateKey(r.date).slice(0,7)===month),sum=k=>fresh.reduce((n,r)=>n+r[k],0);
- const net=footer.length===1&&footer[0].length===5?us(footer[0][4]):null;
- return {month,date,rows,principal:(complete||fresh.length)?sum('principal'):null,ir:(complete||fresh.length)?sum('ir'):null,iof:(complete||fresh.length)?sum('iof'):null,net,review:true,reviewConfirmed:false,expectedRows};
-}
 function bands(points){const out=[];for(const v of points){const last=out[out.length-1];if(last&&v-last[1]<=2)last[1]=v;else out.push([v,v]);}return out;}
-function makeMontage(canvas){
+function locateGrid(canvas){
  const w=canvas.width,h=canvas.height,ctx=canvas.getContext('2d'),d=ctx.getImageData(0,0,w,h).data,dark=new Uint8Array(w*h);
  for(let i=0;i<dark.length;i++){let j=i*4;dark[i]=d[j]*.299+d[j+1]*.587+d[j+2]*.114<170?1:0;}
  const ys=[];
@@ -78,14 +28,7 @@ function makeMontage(canvas){
  if(!rows.length)throw Error('NENHUMA LINHA DE APLICAÇÃO IDENTIFICADA.');
  const header={x:X[3][0],y:Math.max(0,top-Math.round(h*.15)),w:X[20][1]-X[3][0],h:Math.min(top,Math.round(h*.15))-4};
  const footer={x:Math.max(0,X[13][0]),y:bottom+3,w:Math.min(w,X[20][1]+Math.round(w*.025))-Math.max(0,X[13][0]),h:Math.min(h-bottom-3,Math.round(h*.065))};
- const width=Math.max(header.w,footer.w,...rows.map(r=>r.reduce((n,c)=>n+c.w+28,0)))+32;
- const height=header.h+footer.h+rows.reduce((n,r)=>n+r[0].h+16,0)+80;
- const out=document.createElement('canvas');out.width=width;out.height=height;const o=out.getContext('2d');o.fillStyle='#fff';o.fillRect(0,0,width,height);
- function draw(c,x,y){o.drawImage(canvas,c.x,c.y,c.w,c.h,x,y,c.w,c.h);}
- let y=12;draw(header,16,y);y+=header.h+20;
- for(const r of rows){let x=16;for(const c of r){draw(c,x+14,y);x+=c.w+28;}y+=r[0].h+16;}
- draw(footer,16,y+12);
- return {canvas:out,count:rows.length,footer,columns:X,rows,header};
+ return {count:rows.length,footer,columns:X,rows,header};
 }
 
 function normalizeStart(raw){
@@ -101,114 +44,107 @@ function reference(text){
  if(dates.length!==1||!dateKey(dates[0])||!/NASA\s+MOTORS\s+LTDA/.test(t)||!t.replace(/\D/g,'').includes('26452796000107'))return null;
  return {date:dates[0],month:dateKey(dates[0]).slice(0,7)};
 }
-async function cellText(worker,source,c,whitelist,scale=3){
- const out=document.createElement('canvas');out.width=Math.ceil(c.w*scale)+32;out.height=Math.ceil(c.h*scale)+32;
- const ctx=out.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,out.width,out.height);ctx.drawImage(source,c.x,c.y,c.w,c.h,16,16,c.w*scale,c.h*scale);
- const im=ctx.getImageData(0,0,out.width,out.height);
- for(let j=0;j<im.data.length;j+=4){const n=im.data[j]*.299+im.data[j+1]*.587+im.data[j+2]*.114<175?0:255;im.data[j]=im.data[j+1]=im.data[j+2]=n;}ctx.putImageData(im,0,0);
- try{await worker.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:whitelist});return (await worker.recognize(out)).data.text.trim().replace(/\s+/g,'');}finally{out.width=0;}
-}
-async function readDateColumn(worker,canvas,crop){
- const list=crop.rows.map(r=>r[1]),w=Math.max(...list.map(c=>c.w))*3+48,heights=list.map(c=>c.h*3+38);
- const out=document.createElement('canvas');out.width=w;out.height=heights.reduce((a,b)=>a+b,0)+24;
- const ctx=out.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,out.width,out.height);
- let y=12;for(let i=0;i<list.length;i++){const c=list[i];ctx.drawImage(canvas,c.x,c.y,c.w,c.h,24,y+12,c.w*3,c.h*3);y+=heights[i];}
- const im=ctx.getImageData(0,0,out.width,out.height);for(let j=0;j<im.data.length;j+=4){const n=im.data[j]*.299+im.data[j+1]*.587+im.data[j+2]*.114<175?0:255;im.data[j]=im.data[j+1]=im.data[j+2]=n;}ctx.putImageData(im,0,0);
- try{await worker.setParameters({tessedit_pageseg_mode:'6',tessedit_char_whitelist:'0123456789/'});
- const raw=(await worker.recognize(out)).data.text.trim().split(/\r?\n/).filter(x=>x.trim());
- return raw.length===list.length?raw.map(normalizeStart):null;
- }finally{out.width=0;await worker.setParameters({tessedit_pageseg_mode:'6',tessedit_char_whitelist:''});}
-}
-async function readStartRows(worker,canvas,crop,ref,pageNumber){
- const results=[];let column=null;try{column=await readDateColumn(worker,canvas,crop);}catch(e){}
- try{
- for(let i=0;i<crop.rows.length;i++){
- const cells=crop.rows[i];status('CONFERINDO DATA INÍCIO · LINHA '+(i+1)+' DE '+crop.rows.length+' · PÁGINA '+pageNumber);
- let date=normalizeStart(await cellText(worker,canvas,cells[1],'0123456789/'));
- const alternative=column?.[i];
- if(!date||dateKey(date)>dateKey(ref.date)||(alternative&&alternative!==date)){const again=normalizeStart(await cellText(worker,canvas,cells[1],'0123456789/',4));date=again&&(again===date||again===alternative)?again:(!date?alternative||again:null);}
- const key=date&&dateKey(date);
- if(!key||key>dateKey(ref.date)){results.push({date:null});continue;}
- if(key.slice(0,7)!==ref.month){results.push({date});continue;}
- const id=await cellText(worker,canvas,cells[0],'0123456789');
- const values=[];for(const c of cells.slice(2))values.push(await cellText(worker,canvas,c,'0123456789,.'));
- let row=null;
- const rid=/^\d{10,16}$/.test(id)?id:'LINHA '+pageNumber+'/'+(i+1);
- try{const a=numericCells(values,true);row={id:rid,date,principal:a[0],gross:a[1],ir:a[2],iof:a[3],net:a[4]};}catch(e){
- const required=[0,2,3],a=values.map(us);
- for(const k of required)if(a[k]===null){const raw=await cellText(worker,canvas,cells[k+2],'0123456789,.',4);a[k]=us(raw);}
- if(required.some(k=>Number.isSafeInteger(a[k])&&a[k]>=0))row={id:rid,date,principal:a[0],gross:a[1],ir:a[2],iof:a[3],net:a[4],partial:true};
- }
- results.push({date,row});
- }
- return results;
- }finally{await worker.setParameters({tessedit_pageseg_mode:'6',tessedit_char_whitelist:''});}
-}
-function targetedPosition(ref,results,totalText,expectedRows){
- const rows=results.filter(r=>r.row).map(r=>r.row),selected=results.filter(r=>r.date&&dateKey(r.date).slice(0,7)===ref.month);
- const complete=results.length===expectedRows&&results.every(r=>r.date)&&selected.every(r=>r.row&&!r.row.partial);
- let net=null,verifiedTotal=false;
- const totalLines=totalText.split(/\r?\n/).map(l=>l.trim()).filter(l=>/^TOTAL\b/i.test(l));const line=totalLines.length===1?totalLines[0]:null;
- if(line){
- const tokens=line.replace(/^TOTAL\s*/i,'').split(/\s+/);
- if(tokens.length===5){try{net=numericCells(tokens,false)[4];verifiedTotal=true;}catch(e){net=us(tokens[4]);}}
- }
- const sum=k=>{if(!rows.length)return complete?0:null;if(rows.some(r=>!Number.isSafeInteger(r[k])||r[k]<0))return null;return rows.reduce((n,r)=>n+r[k],0);};
- // A leitura focada não audita toda a carteira. Valores só ficam livres após validação
- // das datas e das linhas da competência, com conferência do rodapé.
- return {...ref,rows,principal:sum('principal'),ir:sum('ir'),iof:sum('iof'),net,review:!(complete&&verifiedTotal),reviewConfirmed:false,expectedRows,focused:true,datesRead:results.filter(r=>r.date).length,selectedCount:selected.length};
-}
 
+function amount(raw){
+ const v=String(raw||'').replace(/\s/g,'');
+ return us(v);
+}
+function makeStrip(source,cells,scale=3,threshold=175){
+ const h=Math.max(...cells.map(c=>c.h)),out=document.createElement('canvas');
+ out.width=Math.ceil(cells.reduce((n,c)=>n+c.w*scale+60,0))+32;out.height=Math.ceil(h*scale)+48;
+ const ctx=out.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,out.width,out.height);
+ let x=16;for(const c of cells){ctx.drawImage(source,c.x,c.y,c.w,c.h,x+30,24,c.w*scale,c.h*scale);x+=c.w*scale+60;}
+ if(threshold!==null){const im=ctx.getImageData(0,0,out.width,out.height);for(let j=0;j<im.data.length;j+=4){const v=im.data[j]*.299+im.data[j+1]*.587+im.data[j+2]*.114<threshold?0:255;im.data[j]=im.data[j+1]=im.data[j+2]=v;}ctx.putImageData(im,0,0);}
+ return out;
+}
+async function readStrip(worker,source,cells,psm='7',scale=3,threshold=175){
+ const c=makeStrip(source,cells,scale,threshold);
+ try{await worker.setParameters({tessedit_pageseg_mode:psm,tessedit_char_whitelist:''});return (await worker.recognize(c)).data.text.trim();}finally{c.width=0;}
+}
+async function datesColumn(worker,source,grid){
+ const cells=grid.rows.map(r=>r[1]),w=Math.ceil(Math.max(...cells.map(c=>c.w))*3)+48,hs=cells.map(c=>Math.ceil(c.h*3)+40);
+ const out=document.createElement('canvas');out.width=w;out.height=hs.reduce((a,b)=>a+b,0)+24;
+ const ctx=out.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,w,out.height);let y=12;
+ for(let i=0;i<cells.length;i++){const c=cells[i];ctx.drawImage(source,c.x,c.y,c.w,c.h,24,y+20,c.w*3,c.h*3);y+=hs[i];}
+ const im=ctx.getImageData(0,0,w,out.height);for(let j=0;j<im.data.length;j+=4){const v=im.data[j]*.299+im.data[j+1]*.587+im.data[j+2]*.114<175?0:255;im.data[j]=im.data[j+1]=im.data[j+2]=v;}ctx.putImageData(im,0,0);
+ try{await worker.setParameters({tessedit_pageseg_mode:'6',tessedit_char_whitelist:''});const lines=(await worker.recognize(out)).data.text.trim().split(/\r?\n/).filter(x=>x.trim());return lines.length===cells.length?lines.map(normalizeStart):null;}finally{out.width=0;}
+}
+function monthlyCells(raw,expectedDate){
+ const tokens=String(raw).trim().split(/\s+/);
+ if(tokens.length!==4||normalizeStart(tokens[0])!==expectedDate)return null;
+ return {principal:amount(tokens[1]),ir:amount(tokens[2]),iof:amount(tokens[3])};
+}
+async function monthRow(worker,source,cells,date,pageNumber,rowNumber){
+ // Apenas DATA INÍCIO e as três colunas solicitadas. Índices 15, 17, 18 da tabela.
+ const required=[cells[1],cells[2],cells[4],cells[5]];
+ let first=monthlyCells(await readStrip(worker,source,required,'7'),date);
+ let second=monthlyCells(await readStrip(worker,source,required,'7',4,190),date);
+ const row={id:'LINHA '+pageNumber+'/'+rowNumber,date};let uncertain=false;
+ for(const [i,k] of ['principal','ir','iof'].entries()){
+ const v=first?.[k],w=second?.[k];
+ if(Number.isSafeInteger(v)&&v===w){row[k]=v;continue;}
+ const raw=await readStrip(worker,source,[required[i+1]],'7',3,175),z=amount(raw);
+ if(Number.isSafeInteger(z)&&(z===v||z===w)){row[k]=z;continue;}
+ if(Number.isSafeInteger(v)&&!Number.isSafeInteger(w)&&!Number.isSafeInteger(z)){row[k]=v;uncertain=true;continue;}
+ if(Number.isSafeInteger(w)&&!Number.isSafeInteger(v)&&!Number.isSafeInteger(z)){row[k]=w;uncertain=true;continue;}
+ if(Number.isSafeInteger(z)&&!Number.isSafeInteger(v)&&!Number.isSafeInteger(w)){row[k]=z;uncertain=true;continue;}
+ row[k]=null;uncertain=true;
+ }
+ // A identificação da aplicação é informativa, não é condição para calcular.
+ const id=(await readStrip(worker,source,[cells[0]],'7')).replace(/\s/g,'');if(/^\d{10,16}$/.test(id))row.id=id;
+ row.partial=uncertain;return row;
+}
+async function readFooter(worker,source,grid){
+ const f=grid.footer,X=grid.columns;
+ const raw=await readStrip(worker,source,[f],'6',1.5,null);
+ if(!/\bTOTAL\b/i.test(raw))return null;
+ const c={x:X[19][0],y:f.y,w:X[20][1]-X[19][0]+2,h:f.h};
+ const a=amount(await readStrip(worker,source,[c],'6',2,null)),b=amount(await readStrip(worker,source,[c],'7',3,175));
+ const line=raw.split(/\r?\n/).find(x=>/\bTOTAL\b/i.test(x)),tokens=line?.trim().split(/\s+/)||[];
+ const last=tokens.length===6?amount(tokens[5]):null;
+ const candidates=[a,b,last].filter(Number.isSafeInteger);
+ const verified=candidates.find(v=>candidates.filter(x=>x===v).length>=2);
+ return {net:verified??(candidates.length&&candidates.every(v=>v===candidates[0])?candidates[0]:null),verified:verified!==undefined};
+}
+function composePosition(ref,dates,rows,footer){
+ const selected=dates.filter(d=>d&&dateKey(d).slice(0,7)===ref.month).length;
+ const complete=dates.length>0&&dates.every(Boolean)&&rows.length===selected;
+ const sum=k=>{if(!rows.length)return complete?0:null;if(rows.some(r=>!Number.isSafeInteger(r[k])))return null;return rows.reduce((n,r)=>n+r[k],0);};
+ const principal=sum('principal'),ir=sum('ir'),iof=sum('iof');
+ const review=!(complete&&rows.every(r=>!r.partial)&&[principal,ir,iof,footer?.net].every(Number.isSafeInteger)&&footer?.verified);
+ return {...ref,rows,principal,ir,iof,net:footer?.net??null,review,reviewConfirmed:false,expectedRows:dates.length,focused:true,datesRead:dates.filter(Boolean).length,selectedCount:selected};
+}
 async function read(file){
  if(!window.pdfjsLib||!window.Tesseract)throw Error('LEITOR PDF/OCR INDISPONÍVEL.');
  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
  const task=pdfjsLib.getDocument({data:await file.arrayBuffer(),isEvalSupported:false});let worker;
  try{
- const pdf=await task.promise;worker=await Tesseract.createWorker('eng',1);await worker.setParameters({tessedit_pageseg_mode:'6'});
- const attempts=[];let targeted=[],targetRef=null,targetText='',targetCount=0;
- for(const scale of [4,5]){
- let texts=[],count=0;
+ const pdf=await task.promise;worker=await Tesseract.createWorker('eng',1);let ref=null,dates=[],rows=[],footers=[];
  for(let i=1;i<=pdf.numPages;i++){
- status((scale===4?'LENDO PORTFÓLIO':'RECONFERINDO COLUNAS')+' · PÁGINA '+i+' DE '+pdf.numPages+'...');
- const page=await pdf.getPage(i),vp=page.getViewport({scale}),canvas=document.createElement('canvas');canvas.width=Math.ceil(vp.width);canvas.height=Math.ceil(vp.height);await page.render({canvasContext:canvas.getContext('2d'),viewport:vp}).promise;
- const crop=makeMontage(canvas);count+=crop.count;
- const result=await worker.recognize(crop.canvas);let text=result.data.text;
- // Reconhece a linha TOTAL novamente em um recorte independente, sem misturar as linhas da carteira.
- if(scale===5){
- const f=crop.footer,foot=document.createElement('canvas');foot.width=Math.ceil(f.w*1.5)+40;foot.height=Math.ceil(f.h*1.5)+40;
- const c=foot.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,foot.width,foot.height);c.drawImage(canvas,f.x,f.y,f.w,f.h,20,20,f.w*1.5,f.h*1.5);
- await worker.setParameters({tessedit_pageseg_mode:'6'});
- const raw=(await worker.recognize(foot)).data.text.trim();
- const total=raw.split(/\r?\n/).map(l=>l.trim()).find(l=>/^TOTAL\b/i.test(l));
- let totalLine=total;
- // Se o OCR geral perde pontuação ou corta o último valor, lê as cinco células isoladamente.
- let good=false;try{if(totalLine){numericCells(totalLine.trim().replace(/^TOTAL\s*/i,'').split(/\s+/),false);good=true;}}catch(e){}
- if(!good){
- const values=[];await worker.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:'0123456789,.'});
- try{for(let k=15;k<=19;k++){
- const left=crop.columns[k][0],right=crop.columns[k+1][1],cw=right-left,ch=f.h;
- const cell=document.createElement('canvas');cell.width=Math.ceil(cw*2)+32;cell.height=Math.ceil(ch*2)+32;
- const cc=cell.getContext('2d');cc.fillStyle='#fff';cc.fillRect(0,0,cell.width,cell.height);cc.drawImage(canvas,left,f.y,cw,ch,16,16,cw*2,ch*2);
- // Binarização preserva o texto escuro e elimina o fundo amarelo.
- const im=cc.getImageData(0,0,cell.width,cell.height);for(let j=0;j<im.data.length;j+=4){const v=im.data[j]*.299+im.data[j+1]*.587+im.data[j+2]*.114<160?0:255;im.data[j]=im.data[j+1]=im.data[j+2]=v;}cc.putImageData(im,0,0);
- const val=(await worker.recognize(cell)).data.text.replace(/\s+/g,'');values.push(val||'?');cell.width=0;
- }}finally{await worker.setParameters({tessedit_pageseg_mode:'6',tessedit_char_whitelist:''});}
- try{numericCells(values,false);totalLine='TOTAL '+values.join(' ');}catch(e){if(us(values[4])!==null&&values.every(v=>v!=='?'))totalLine='TOTAL '+values.join(' ');}
+ status('LOCALIZANDO TABELA · PÁGINA '+i+' DE '+pdf.numPages);
+ const page=await pdf.getPage(i),vp=page.getViewport({scale:4}),canvas=document.createElement('canvas');canvas.width=Math.ceil(vp.width);canvas.height=Math.ceil(vp.height);
+ try{
+ await page.render({canvasContext:canvas.getContext('2d'),viewport:vp}).promise;
+ const grid=locateGrid(canvas);
+ const header=await readStrip(worker,canvas,[grid.header],'6',1,null);
+ const found=reference(header)||reference(await readStrip(worker,canvas,[grid.header],'6',2,175));
+ if(found){if(ref&&ref.date!==found.date)throw Error('DATAS DO PORTFÓLIO DIVERGENTES.');ref=found;}
+ if(!ref)throw Error('DATA DO PORTFÓLIO E EMPRESA NÃO IDENTIFICADAS.');
+ status('LENDO COLUNA DATA INÍCIO · PÁGINA '+i);
+ const column=await datesColumn(worker,canvas,grid);
+ for(let j=0;j<grid.rows.length;j++){
+ const cells=grid.rows[j];let dt=column?.[j]||null;
+ if(!dt||dateKey(dt)>dateKey(ref.date))dt=normalizeStart(await readStrip(worker,canvas,[cells[1]],'7',4,175));
+ if(!dt||dateKey(dt)>dateKey(ref.date)){dates.push(null);continue;}
+ dates.push(dt);
+ if(dateKey(dt).slice(0,7)!==ref.month)continue;
+ status('EXTRAINDO PRINCIPAL, IR E IOF · '+dt);
+ rows.push(await monthRow(worker,canvas,cells,dt,i,j+1));
  }
- if(totalLine)text=text.split(/\r?\n/).filter(l=>!/^\s*TOTAL\b/i.test(l)).concat(totalLine).join('\n');
- foot.width=0;
+ if(i===pdf.numPages){status('LENDO VALOR LÍQUIDO TOTAL');const f=await readFooter(worker,canvas,grid);if(f)footers.push(f);}
+ }finally{canvas.width=0;}
  }
- if(scale===5){const ref=reference(text)||reference(attempts[0]?.text||'');if(ref){if(targetRef&&targetRef.date!==ref.date)throw Error('DATAS DO PORTFÓLIO DIVERGENTES.');targetRef=ref;targeted.push(...await readStartRows(worker,canvas,crop,ref,i));targetCount+=crop.count;targetText+='\n'+text;}}
- texts.push(text);canvas.width=0;crop.canvas.width=0;
- }
- const text=texts.join('\n');attempts.push({text,count});
- try{const p=parse(text,count);p.file=file.name;return p;}catch(e){if(scale===4)continue;}
- }
- if(targetRef&&targeted.length&&targetCount===attempts.at(-1)?.count){const p=targetedPosition(targetRef,targeted,targetText,targetCount);if(!p.review){p.file=file.name;return p;}}
- const candidates=[];if(targetRef&&targeted.length&&targetCount===attempts.at(-1)?.count)candidates.push(targetedPosition(targetRef,targeted,targetText,targetCount));for(const a of attempts){try{candidates.push(reviewParse(a.text,a.count));}catch(e){}}
- if(!candidates.length)throw Error('NÃO FOI POSSÍVEL CONFIRMAR A DATA DO PORTFÓLIO E A EMPRESA. ENVIE UMA CÓPIA MAIS NÍTIDA.');
- const score=p=>['principal','ir','iof'].filter(k=>Number.isSafeInteger(p[k])).length;candidates.sort((a,b)=>score(b)-score(a)||Number(b.net!==null)-Number(a.net!==null)||Number(!!b.focused)-Number(!!a.focused)||b.rows.length-a.rows.length);
- const p=candidates[0];p.file=file.name;return p;
+ const p=composePosition(ref,dates,rows,footers.length===1?footers[0]:null);p.file=file.name;return p;
  }finally{if(worker)await worker.terminate();await task.destroy();}
 }
 let history={};try{history=JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(e){}
