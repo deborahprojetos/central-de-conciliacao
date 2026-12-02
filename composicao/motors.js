@@ -137,7 +137,7 @@ async function readStartRows(worker,canvas,crop,ref,pageNumber){
  try{const a=numericCells(values,true);row={id:rid,date,principal:a[0],gross:a[1],ir:a[2],iof:a[3],net:a[4]};}catch(e){
  const required=[0,2,3],a=values.map(us);
  for(const k of required)if(a[k]===null){const raw=await cellText(worker,canvas,cells[k+2],'0123456789,.',4);a[k]=us(raw);}
- if(required.every(k=>Number.isSafeInteger(a[k])&&a[k]>=0))row={id:rid,date,principal:a[0],gross:a[1],ir:a[2],iof:a[3],net:a[4],partial:true};
+ if(required.some(k=>Number.isSafeInteger(a[k])&&a[k]>=0))row={id:rid,date,principal:a[0],gross:a[1],ir:a[2],iof:a[3],net:a[4],partial:true};
  }
  results.push({date,row});
  }
@@ -153,10 +153,10 @@ function targetedPosition(ref,results,totalText,expectedRows){
  const tokens=line.replace(/^TOTAL\s*/i,'').split(/\s+/);
  if(tokens.length===5){try{net=numericCells(tokens,false)[4];verifiedTotal=true;}catch(e){net=us(tokens[4]);}}
  }
- const sum=k=>rows.reduce((n,r)=>n+r[k],0);
+ const sum=k=>{if(!rows.length)return complete?0:null;if(rows.some(r=>!Number.isSafeInteger(r[k])||r[k]<0))return null;return rows.reduce((n,r)=>n+r[k],0);};
  // A leitura focada não audita toda a carteira. Valores só ficam livres após validação
  // das datas e das linhas da competência, com conferência do rodapé.
- return {...ref,rows,principal:(complete||rows.length)?sum('principal'):null,ir:(complete||rows.length)?sum('ir'):null,iof:(complete||rows.length)?sum('iof'):null,net,review:!(complete&&verifiedTotal),reviewConfirmed:false,expectedRows,focused:true,datesRead:results.filter(r=>r.date).length,selectedCount:selected.length};
+ return {...ref,rows,principal:sum('principal'),ir:sum('ir'),iof:sum('iof'),net,review:!(complete&&verifiedTotal),reviewConfirmed:false,expectedRows,focused:true,datesRead:results.filter(r=>r.date).length,selectedCount:selected.length};
 }
 
 async function read(file){
@@ -207,7 +207,7 @@ async function read(file){
  if(targetRef&&targeted.length&&targetCount===attempts.at(-1)?.count){const p=targetedPosition(targetRef,targeted,targetText,targetCount);if(!p.review){p.file=file.name;return p;}}
  const candidates=[];if(targetRef&&targeted.length&&targetCount===attempts.at(-1)?.count)candidates.push(targetedPosition(targetRef,targeted,targetText,targetCount));for(const a of attempts){try{candidates.push(reviewParse(a.text,a.count));}catch(e){}}
  if(!candidates.length)throw Error('NÃO FOI POSSÍVEL CONFIRMAR A DATA DO PORTFÓLIO E A EMPRESA. ENVIE UMA CÓPIA MAIS NÍTIDA.');
- candidates.sort((a,b)=>Number(b.principal!==null)-Number(a.principal!==null)||Number(b.net!==null)-Number(a.net!==null)||Number(!!b.focused)-Number(!!a.focused)||b.rows.length-a.rows.length);
+ const score=p=>['principal','ir','iof'].filter(k=>Number.isSafeInteger(p[k])).length;candidates.sort((a,b)=>score(b)-score(a)||Number(b.net!==null)-Number(a.net!==null)||Number(!!b.focused)-Number(!!a.focused)||b.rows.length-a.rows.length);
  const p=candidates[0];p.file=file.name;return p;
  }finally{if(worker)await worker.terminate();await task.destroy();}
 }
