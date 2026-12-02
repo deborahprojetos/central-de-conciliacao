@@ -167,7 +167,8 @@ function render(){
  $('work').hidden=!current;if(!current)return;
  if(current.review){current.tax=cents($('reviewTax').value);current.net=cents($('reviewNet').value);current.gross=[current.tax,current.net].every(n=>Number.isSafeInteger(n)&&n>=0)?current.tax+current.net:null;current.reviewApplication=cents($('reviewApplication').value);current.reviewConfirmed=$('reviewConfirmed').checked;}
  const base=baseline(),m=movement(),v=values();
- $('period').textContent=current.client+' · COMPETÊNCIA: '+namedMonth(current.month)+' · DATA BASE: '+current.date;
+ $('period').textContent=namedMonth(current.month);
+ if($('periodMeta'))$('periodMeta').textContent='DATA BASE: '+current.date+' · '+current.client;
  $('count').textContent=current.rows.length+' TÍTULOS · '+(current.ocr?'OCR':'PDF COM TEXTO');
  $('manualInitialBox').hidden=!!base;
  if($('priorButton')){
@@ -181,16 +182,16 @@ function render(){
  $('initial').textContent=money(base?base.gross:cents($('manualInitial').value));$('initialSource').textContent=base?'SALDO FINAL DE '+namedMonth(base.month)+' · '+(history[base.month]?.values?'HISTÓRICO':'PDF ANTERIOR'):'SALDO FINAL DE '+namedMonth(prevMonth(current.month))+' PENDENTE';
  $('application').textContent=money(m.application);$('taxEstimate').textContent=money(current.tax);$('net').textContent=money(current.net);$('gross').textContent=money(current.gross);
  $('yield').textContent=money(v?.yieldValue);$('yield').className=v?(v.yieldValue<0?'cp-negative':'cp-positive'):'';
- $('calcStatus').textContent=v?'RENDIMENTO = SALDO FINAL BRUTO − SALDO INICIAL − APLICAÇÃO + RESGATE + IRRF RETIDO.':'OBTENHA O SALDO INICIAL (SE NECESSÁRIO), INFORME O RESGATE E O IRRF PARA CALCULAR.';
+ $('calcStatus').textContent=v?'COMPOSIÇÃO PRONTA PARA FINALIZAR.':current.review&&!current.reviewConfirmed?'CONFIRME OS DADOS DO PDF.':!base&&cents($('manualInitial').value)===null?'OBTENHA O SALDO INICIAL.':cents($('redemption').value)===null?'INFORME O RESGATE PARA CALCULAR O RENDIMENTO.':'CONFIRA OS VALORES INFORMADOS.';
  $('save').disabled=$('copyYield').disabled=$('copyAll').disabled=!v||busy;$('copyApplication').disabled=busy||(current.review&&!v);$('copyGross').disabled=busy||(current.review&&!v);
  renderDetails(m);
 }
 function renderHistory(){
  const body=$('history');body.replaceChildren();const months=Object.keys(history).filter(k=>history[k]?.position).sort().reverse();$('emptyHistory').hidden=!!months.length;
  for(const m of months){const rec=history[m],v=rec.values,tr=document.createElement('tr');
- const prior=history[prevMonth(m)]?.position;const changed=!!(v&&prior&&prior.gross!==v.initial);
- [namedMonth(m)+(changed?' (REVISAR SALDO INICIAL)':!v?' (SOMENTE POSIÇÃO)':''),fmt(v?.initial),fmt(v?.application),fmt(v?-v.redemption:null),fmt(v?-v.tax:null),fmt(v?.yieldValue),fmt(rec.position.gross)].forEach(x=>{const td=document.createElement('td');td.textContent=x;tr.append(td);});
- const td=document.createElement('td'),b=document.createElement('button');b.textContent='ABRIR';b.disabled=busy;b.addEventListener('click',()=>{if(busy)return;priorCandidate=null;current=structuredClone(rec.position);setupReview(current);$('manualInitial').value=v?fmt(v.initial):'';$('redemption').value=v?fmt(v.redemption):'';$('tax').value=v?fmt(v.tax):'0,00';$('currentName').textContent=current.file||'';status(changed?'SALDO ANTERIOR ALTERADO. REVISE E SALVE NOVAMENTE.':v?'COMPOSIÇÃO CARREGADA.':'POSIÇÃO CARREGADA. COMPLETE A COMPOSIÇÃO SE NECESSÁRIO.');render();});td.append(b);tr.append(td);body.append(tr);
+ const p=rec.position,prior=history[prevMonth(m)]?.position;const validPrior=prior&&prior.cnpj===p.cnpj&&Number.isSafeInteger(prior.gross)&&(!prior.review||prior.reviewConfirmed||prior.priorTotalsConfirmed);const changed=!!(v&&validPrior&&prior.gross!==v.initial);const draft=rec.draft||{};const initial=v?.initial??(validPrior?prior.gross:cents(draft.initial));const application=v?.application??(p.review?p.reviewApplication:p.rows.filter(x=>dateKey(x.date)===m).reduce((n,x)=>n+x.principal,0));const stage=changed?'REVISAR':v?'FINALIZADA':rec.positionOnly?'POSIÇÃO':p.review&&!p.reviewConfirmed?'CONFERIR':'PENDENTE';
+ [namedMonth(m),fmt(initial),fmt(application),fmt(v?-v.redemption:cents(draft.redemption)===null?null:-cents(draft.redemption)),fmt(v?-v.tax:cents(draft.tax)===null?null:-cents(draft.tax)),fmt(v?.yieldValue),fmt(p.gross)].forEach(x=>{const td=document.createElement('td');td.textContent=x;tr.append(td);});const st=document.createElement('td'),tag=document.createElement('span');tag.className='cp-state';tag.dataset.stage=stage;tag.textContent=stage;st.append(tag);tr.append(st);
+ const td=document.createElement('td'),b=document.createElement('button');b.textContent='ABRIR';b.disabled=busy;b.addEventListener('click',()=>{if(busy)return;priorCandidate=null;current=structuredClone(rec.position);setupReview(current);$('manualInitial').value=v?fmt(v.initial):(draft.initial||'');$('redemption').value=v?fmt(v.redemption):(draft.redemption||'');$('tax').value=v?fmt(v.tax):(draft.tax??'0,00');$('currentName').textContent=current.file||'';status(changed?'SALDO ANTERIOR ALTERADO. REVISE E FINALIZE NOVAMENTE.':v?'COMPOSIÇÃO CARREGADA.':'POSIÇÃO CARREGADA. COMPLETE A COMPOSIÇÃO.');render();});td.append(b);tr.append(td);body.append(tr);
  }
 }
 async function importFile(input){
@@ -198,13 +199,18 @@ async function importFile(input){
  try{
  const p=await readPDF(file,s=>status(s));
  current=p;if($('priorStatus'))$('priorStatus').textContent='';setupReview(p);
- const saved=history[p.month];if(saved&&saved.position.cnpj!==p.cnpj)throw Error('CNPJ DIFERENTE DA POSIÇÃO SALVA.');const same=saved&&JSON.stringify(saved.position.rows)===JSON.stringify(p.rows);
- $('currentName').textContent=p.file;$('manualInitial').value=same&&saved.values?fmt(saved.values.initial):'';$('redemption').value=same&&saved.values?fmt(saved.values.redemption):'';$('tax').value=same&&saved.values?fmt(saved.values.tax):'0,00';
- status(p.review?'LEITURA PARCIAL: CONFIRA OS TRÊS CAMPOS DESTACADOS COM O PDF ANTES DE CALCULAR.':same?'COMPETÊNCIA JÁ IMPORTADA. DADOS REUTILIZADOS SEM DUPLICAR.':'PDF PROCESSADO: '+p.rows.length+' TÍTULOS. CONFIRA OS VALORES.');
+ const saved=history[p.month];if(saved&&saved.position.cnpj!==p.cnpj)throw Error('CNPJ DIFERENTE DA POSIÇÃO SALVA.');const same=!!(saved&&saved.position.date===p.date&&saved.position.gross===p.gross&&saved.position.tax===p.tax&&saved.position.net===p.net&&JSON.stringify(saved.position.rows)===JSON.stringify(p.rows));
+ if(saved?.values){if(same){current=structuredClone(saved.position);setupReview(current);}else if(!confirm('JÁ EXISTE COMPOSIÇÃO FINALIZADA DE '+namedMonth(p.month)+'. SUBSTITUIR POR UMA NOVA POSIÇÃO PENDENTE?')){current=structuredClone(saved.position);setupReview(current);$('currentName').textContent=current.file||'';$('manualInitial').value=fmt(saved.values.initial);$('redemption').value=fmt(saved.values.redemption);$('tax').value=fmt(saved.values.tax);status('COMPOSIÇÃO ANTERIOR PRESERVADA.');return;}}
+ const draft=same?saved?.draft||{}:{};
+ $('currentName').textContent=current.file||p.file;$('manualInitial').value=same&&saved.values?fmt(saved.values.initial):(draft.initial||'');$('redemption').value=same&&saved.values?fmt(saved.values.redemption):(draft.redemption||'');$('tax').value=same&&saved.values?fmt(saved.values.tax):(draft.tax??'0,00');
+ if(!(same&&saved?.values)){write({...history,[p.month]:{position:structuredClone(current),draft:readDraft(),savedAt:new Date().toISOString(),positionOnly:false}});}
+ status(current.review&&!current.reviewConfirmed?'POSIÇÃO REGISTRADA · CONFIRME OS DADOS DO PDF.':same&&saved?.values?'COMPOSIÇÃO JÁ FINALIZADA · SEM DUPLICIDADE.':'POSIÇÃO REGISTRADA NO HISTÓRICO.');
  }catch(e){current=null;$('currentName').textContent='';status('NÃO FOI POSSÍVEL PROCESSAR: '+(e.message||e),true);}
- finally{busy=false;$('currentPdf').disabled=false;if($('importButton'))$('importButton').disabled=false;input.value='';render();}
+ finally{busy=false;$('currentPdf').disabled=false;if($('importButton'))$('importButton').disabled=false;input.value='';render();renderHistory();}
 }
 
+function readDraft(){return {initial:$('manualInitial').value,redemption:$('redemption').value,tax:$('tax').value};}
+function saveDraft(){if(!current||busy)return;const rec=history[current.month];if(rec?.values)return;try{write({...history,[current.month]:{...rec,position:structuredClone(current),draft:readDraft(),positionOnly:!!rec?.positionOnly,savedAt:new Date().toISOString()}});}catch(e){status('NÃO FOI POSSÍVEL SALVAR O RASCUNHO: '+e.message,true);}}
 function storePrior(p){
  if(!current)throw Error('IMPORTE PRIMEIRO A POSIÇÃO DO MÊS.');
  if(p.month!==prevMonth(current.month)||p.cnpj!==current.cnpj)throw Error('O PDF DEVE SER DA MESMA EMPRESA E DO MÊS IMEDIATAMENTE ANTERIOR: '+namedMonth(prevMonth(current.month))+'.');
@@ -231,7 +237,7 @@ async function importPrior(input){
  $('priorStatus').textContent='LEITURA PARCIAL. CONFIRA SOMENTE OS DOIS TOTAIS DO PDF ANTERIOR.';
  }else storePrior(p);
  }catch(e){$('priorStatus').textContent='NÃO FOI POSSÍVEL OBTER O SALDO: '+(e.message||e);}
- finally{busy=false;$('currentPdf').disabled=false;$('priorPdf').disabled=false;input.value='';render();}
+ finally{busy=false;$('currentPdf').disabled=false;$('priorPdf').disabled=false;input.value='';render();renderHistory();}
 }
 if($('importButton')){
  $('importButton').addEventListener('click',()=>$('currentPdf').click());
@@ -246,12 +252,12 @@ if($('importButton')){
 }
 
 $('currentPdf').addEventListener('change',e=>importFile(e.target));
-['manualInitial','redemption','tax'].forEach(id=>$(id).addEventListener('input',render));
-['reviewApplication','reviewTax','reviewNet'].forEach(id=>$(id).addEventListener('input',()=>{$('reviewConfirmed').checked=false;render();}));$('reviewConfirmed').addEventListener('change',render);
+['manualInitial','redemption','tax'].forEach(id=>$(id).addEventListener('input',()=>{render();saveDraft();}));
+['reviewApplication','reviewTax','reviewNet'].forEach(id=>$(id).addEventListener('input',()=>{$('reviewConfirmed').checked=false;render();saveDraft();}));$('reviewConfirmed').addEventListener('change',()=>{render();saveDraft();});
 $('save').onclick=()=>{const v=values();if(!v||busy)return;try{
  const existing=history[current.month];if(existing?.values&&!confirm('ATUALIZAR A COMPOSIÇÃO DE '+label(current.month)+'?'))return;
  const next={...history};
- next[current.month]={position:current,values:v,savedAt:new Date().toISOString()};write(next);status('COMPOSIÇÃO SALVA SEM DUPLICIDADE.');
+ next[current.month]={position:structuredClone(current),values:v,savedAt:new Date().toISOString()};write(next);status('COMPOSIÇÃO FINALIZADA.');
  }catch(e){status('NÃO FOI POSSÍVEL SALVAR NO NAVEGADOR: '+e.message,true);}};
 async function copy(t){try{await navigator.clipboard.writeText(t);status('VALOR COPIADO.');}catch(e){status('NÃO FOI POSSÍVEL COPIAR AUTOMATICAMENTE. SELECIONE O VALOR.',true);}}
 $('copyApplication').onclick=()=>copy(fmt(movement().application));$('copyGross').onclick=()=>copy(fmt(current.gross));$('copyYield').onclick=()=>{const v=values();if(v)copy(fmt(v.yieldValue));};
