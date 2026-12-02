@@ -41,11 +41,11 @@
 <div class="cp-workhead"><div><h2 id="period"></h2><span id="periodMeta" class="cp-muted"></span></div><span id="count" class="cp-muted"></span></div>
 <div class="cp-layout">
 <div class="cp-ledger"><h2>COMPOSIÇÃO MENSAL</h2>
-<div class="cp-ledger-row"><div>SALDO INICIAL<small id="initialSource"></small></div><strong id="initial">—</strong></div>
-<div class="cp-ledger-row"><span>APLICAÇÃO</span><div class="cp-amount"><strong id="application">—</strong><button id="copyApplication" disabled>COPIAR</button></div></div>
-<div class="cp-ledger-row"><label for="redemption">RESGATE<small>INFORME 0 SE NÃO HOUVER</small></label><input id="redemption" inputmode="decimal" placeholder="0,00"></div>
-<div class="cp-ledger-row"><label for="tax">IRRF <small>NAT. 24525 · SE HOUVER</small></label><input id="tax" inputmode="decimal" value="0,00"></div>
-<div class="cp-ledger-row cp-totalrow"><span>SALDO FINAL BRUTO</span><div class="cp-amount"><strong id="gross">—</strong><button id="copyGross">COPIAR</button></div></div>
+<div class="cp-ledger-row"><div>SALDO INICIAL<small id="initialSource" hidden></small></div><strong id="initial">—</strong></div>
+<div class="cp-ledger-row"><span>APLICAÇÃO</span><div class="cp-amount"><strong id="application">—</strong><button id="copyApplication" hidden disabled>COPIAR</button></div></div>
+<div class="cp-ledger-row"><label for="redemption">RESGATE</label><input id="redemption" inputmode="decimal" placeholder="0,00"></div>
+<div class="cp-ledger-row"><label for="tax">IRRF </label><input id="tax" inputmode="decimal" value="0,00"></div>
+<div class="cp-ledger-row cp-totalrow"><span>SALDO FINAL BRUTO</span><div class="cp-amount"><strong id="gross">—</strong><button id="copyGross" hidden>COPIAR</button></div></div>
 <div id="manualInitialBox" class="cp-prior" hidden>
 <div class="cp-row"><div class="cp-drop"><input id="priorPdf" type="file" accept=".pdf,application/pdf" hidden><button type="button" class="cp-primary" id="priorButton">IMPORTAR PDF DO MÊS ANTERIOR</button></div><span class="cp-muted">SEM SALDO ANTERIOR NO HISTÓRICO.</span></div>
 <p id="priorStatus" class="cp-msg" role="status" aria-live="polite"></p>
