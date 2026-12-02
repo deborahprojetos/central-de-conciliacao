@@ -8,20 +8,23 @@
 <link rel="stylesheet" href="../shell.css?v=2.7">
 <script src="../shell.js?v=2.9"></script>
 <style>
-.comp{width:100%;max-width:none;margin:0;padding:14px;box-sizing:border-box;color:#17233b;font:14px system-ui,sans-serif;text-transform:uppercase}
-.comp *{box-sizing:border-box;user-select:text}.comp [hidden]{display:none!important}.comp h1{font-size:24px;margin:0 0 12px}.comp h2{font-size:15px;margin:0 0 12px}.comp p{margin:6px 0}.cp-box{background:#fff;border:1px solid #dce4ed;border-radius:12px;padding:14px;margin:0 0 12px;min-width:0}.cp-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.cp-row>*{min-width:0}.cp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px}.cp-tile{border:1px solid #dce4ed;border-radius:9px;padding:12px;min-width:0}.cp-tile strong{display:block;font-size:clamp(17px,1.7vw,23px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;margin:5px 0}.cp-tile small,.cp-muted{color:#526477;font-size:12px}.comp button,.comp input,.comp select{font:inherit;text-transform:uppercase;border:1px solid #bdcbd9;border-radius:7px;padding:9px;max-width:100%}.comp button{cursor:pointer;background:#fff;color:#173b5d;font-weight:650}.comp button:disabled{opacity:.55;cursor:not-allowed}.comp button.cp-primary,.comp button[aria-pressed=true]{background:#123a5a;color:#fff;border-color:#123a5a}.comp input:not([type=file]),.comp select{width:100%;background:#fff;color:#17233b}.comp label{display:block;font-size:12px;font-weight:650}.comp label input{display:block;margin-top:6px}.cp-drop{border:1px dashed #aabdd0;border-radius:8px;padding:13px;overflow-wrap:anywhere}.cp-drop input{width:100%;margin-top:8px}.cp-msg{color:#173b5d;font-weight:650;white-space:pre-line}.cp-msg[data-error=true]{color:#a32121}.cp-table{overflow:auto}.cp-table table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:13px}.cp-table th,.cp-table td{text-align:left;padding:9px;border-bottom:1px solid #e5eaf0}.cp-table th:not(:first-child),.cp-table td:not(:first-child){text-align:right}.cp-result{border-left:4px solid #187453}.cp-result strong{font-size:27px}.comp details summary{cursor:pointer;font-weight:700}.cp-spread{justify-content:space-between}.cp-field{min-width:0}.cp-negative{color:#a32121}.cp-positive{color:#187453}@media(max-width:600px){.comp{padding:8px}.cp-box{padding:10px}}
+.comp{width:100%;max-width:none;margin:0;padding:10px 12px!important;box-sizing:border-box;color:#17233b;font:13px/1.45 Inter,system-ui,sans-serif;text-transform:uppercase}
+.comp *{box-sizing:border-box;user-select:text}.comp [hidden]{display:none!important}.comp h1{font-size:19px;letter-spacing:-.025em;margin:0}.comp h2{font-size:13px;letter-spacing:.025em;margin:0 0 10px;font-weight:750}.comp p{margin:5px 0}
+.cp-box{background:#fff;border:1px solid #dce3ed;border-radius:9px;padding:14px;margin:0 0 10px;min-width:0}.cp-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.cp-row>*{min-width:0}.cp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));gap:10px}.cp-muted,.cp-tile small{color:#66758a;font-size:11px}.cp-spread{justify-content:space-between}
+.comp button,.comp input,.comp select{font:inherit;text-transform:uppercase;border:1px solid #cbd5e2;border-radius:6px!important;padding:6px 10px;max-width:100%;min-height:31px}.comp button{cursor:pointer;background:#fff;color:#173b5d;font-size:11px;font-weight:700;white-space:nowrap}.comp button:disabled{opacity:.45;cursor:not-allowed}.comp button.cp-primary,.comp button[aria-pressed=true]{background:#123a5a;color:#fff;border-color:#123a5a}.comp button:hover:not(:disabled){filter:brightness(.97)}.comp input:not([type=file]):not([type=checkbox]),.comp select{width:100%;background:#fff;color:#17233b;font-variant-numeric:tabular-nums;font-weight:650}.comp label{display:block;font-size:11px;font-weight:650}.comp label input{display:block;margin-top:4px}.comp input[type=checkbox]{min-height:0;padding:0}
+.cp-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 10px}.cp-tabs{display:flex;align-items:center;gap:3px;padding:3px;border:1px solid #dce3ed;border-radius:8px;background:white}.cp-tabs button{border-color:transparent}.cp-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.cp-toolbar h2{margin:0}.cp-drop{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}.cp-drop span{overflow-wrap:anywhere}.cp-msg{color:#53667e;font-size:11px;font-weight:600;white-space:pre-line}.cp-msg[data-error=true]{color:#a32121}.cp-importstatus{border-top:1px solid #edf0f5;margin-top:10px!important;padding-top:8px}
+.cp-workhead{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:14px}.cp-workhead h2{font-size:17px;letter-spacing:-.01em;margin:0 0 2px}.cp-layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px;align-items:start}.cp-ledger{min-width:0}.cp-ledger-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(115px,auto);align-items:center;gap:10px;min-height:43px;border-bottom:1px solid #e9eef4;padding:6px 0}.cp-ledger-row:last-child{border-bottom:0}.cp-ledger-row strong{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:14px;text-align:right}.cp-ledger-row .cp-amount{display:flex;align-items:center;gap:8px;justify-content:flex-end}.cp-ledger-row .cp-amount button{min-height:25px;padding:3px 6px;font-size:10px}.cp-ledger-row label{font-size:12px}.cp-ledger-row input{max-width:165px;text-align:right}.cp-ledger-row small{display:block;font-size:10px;color:#66758a}.cp-totalrow{font-weight:750;border-top:1px solid #cdd7e4;margin-top:3px}.cp-totalrow strong{font-size:16px}.cp-side{min-width:0;border-left:1px solid #e5eaf1;padding-left:20px}.cp-result{background:#f3f7fb;border:1px solid #dce5ef;border-radius:8px;padding:14px;margin-bottom:14px}.cp-result small{font-size:11px;color:#53667e;font-weight:650}.cp-result strong{display:block;font-size:clamp(21px,2vw,28px);font-variant-numeric:tabular-nums;margin:5px 0 8px;letter-spacing:-.025em;overflow-wrap:anywhere}.cp-side .cp-ledger-row{min-height:35px}.cp-side .cp-ledger-row strong{font-size:13px}.cp-actions{display:flex;gap:8px;justify-content:flex-end;align-items:center;flex-wrap:wrap;border-top:1px solid #e9eef4;margin-top:14px;padding-top:10px}.cp-actions #calcStatus{margin-right:auto}.cp-table{overflow:auto}.cp-table table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:12px}.cp-table th,.cp-table td{text-align:left;padding:8px 10px;border-bottom:1px solid #e5eaf0}.cp-table th:not(:first-child),.cp-table td:not(:first-child){text-align:right}.cp-table th{font-size:10px!important;letter-spacing:.015em!important}.cp-state{font-size:10px;font-weight:700;color:#6b7280}.cp-state[data-stage=FINALIZADA]{color:#187453}.cp-state[data-stage=PENDENTE],.cp-state[data-stage=CONFERIR],.cp-state[data-stage=REVISAR]{color:#91611a}.comp details summary{cursor:pointer;font-size:12px;font-weight:650}.cp-negative{color:#a32121}.cp-positive{color:#187453}.cp-prior{padding:10px;background:#f7f9fc;border-radius:6px;margin-top:10px}.cp-prior details{font-size:11px}
+@media(max-width:850px){.cp-layout{grid-template-columns:1fr;gap:12px}.cp-side{border-left:0;border-top:1px solid #e5eaf1;padding-left:0;padding-top:12px}.cp-workhead{flex-wrap:wrap}}@media(max-width:480px){.comp{padding:8px!important}.cp-box{padding:10px}.cp-ledger-row{grid-template-columns:minmax(0,1fr) minmax(100px,auto)}.cp-ledger-row .cp-amount{gap:4px}.cp-ledger-row strong{font-size:12px}}
 </style>
 </head>
 <body>
 <main class="comp" data-company-filter>
-<h1>COMPOSIÇÃO</h1>
-<section class="cp-box cp-row" aria-label="EMPRESA"><strong>EMPRESA</strong><button id="france" aria-pressed="true">FRANCE</button><button id="motors" aria-pressed="false">MOTORS</button></section>
+<div class="cp-top"><h1>COMPOSIÇÃO</h1><div class="cp-tabs" aria-label="EMPRESA"><button id="france" aria-pressed="true">FRANCE</button><button id="motors" aria-pressed="false">MOTORS</button></div></div>
 <section id="motorsPanel" class="cp-box" hidden><h2>MOTORS</h2><p>MODELO A DEFINIR APÓS A VALIDAÇÃO DA FRANCE.</p></section>
 <div id="francePanel">
 <section class="cp-box">
-<h2>FRANCE · SANTANDER RCI · LETRA DE CÂMBIO</h2>
-<div class="cp-row"><div class="cp-drop"><input id="currentPdf" type="file" accept=".pdf,application/pdf" hidden><button type="button" class="cp-primary" id="importButton">IMPORTAR POSIÇÃO DO MÊS (PDF)</button> <span id="currentName" class="cp-muted" aria-live="polite"></span></div></div>
-<p id="message" class="cp-msg" role="status" aria-live="polite">INICIALIZANDO LEITOR. SE ESTA MENSAGEM PERSISTIR, ATUALIZE A PÁGINA.</p>
+<div class="cp-toolbar"><div><h2>SANTANDER RCI · LETRA DE CÂMBIO</h2></div><div class="cp-drop"><input id="currentPdf" type="file" accept=".pdf,application/pdf" hidden><button type="button" class="cp-primary" id="importButton">IMPORTAR PDF</button> <span id="currentName" class="cp-muted" aria-live="polite"></span></div></div>
+<p id="message" class="cp-msg cp-importstatus" role="status" aria-live="polite">INICIALIZANDO LEITOR. SE ESTA MENSAGEM PERSISTIR, ATUALIZE A PÁGINA.</p>
 </section>
 <section id="work" hidden>
 <section id="reviewPanel" class="cp-box" hidden>
@@ -35,42 +38,40 @@
 <label style="display:flex;align-items:center;gap:8px;margin-top:12px"><input type="checkbox" id="reviewConfirmed" style="width:auto;margin:0"> CONFERI AS APLICAÇÕES DO MÊS E OS DOIS TOTAIS COM O PDF ORIGINAL.</label>
 </section>
 <section class="cp-box">
-<div class="cp-row cp-spread"><h2 id="period"></h2><span id="count" class="cp-muted"></span></div>
-<div class="cp-grid">
-<div class="cp-tile"><small>SALDO INICIAL</small><strong id="initial">—</strong><small id="initialSource"></small></div>
-<div class="cp-tile"><small>APLICAÇÃO</small><strong id="application">—</strong><button id="copyApplication" disabled>COPIAR</button></div>
-<div class="cp-tile"><small>IR/IOF PREVISTO</small><small> · TOTAL DO PDF</small><strong id="taxEstimate">—</strong></div>
-<div class="cp-tile"><small>VALOR LÍQUIDO</small><small> · TOTAL DO PDF</small><strong id="net">—</strong></div>
-<div class="cp-tile"><small>SALDO FINAL BRUTO</small><strong id="gross">—</strong><button id="copyGross">COPIAR</button></div>
-</div>
-<div id="manualInitialBox" style="margin-top:12px" hidden>
+<div class="cp-workhead"><div><h2 id="period"></h2><span id="periodMeta" class="cp-muted"></span></div><span id="count" class="cp-muted"></span></div>
+<div class="cp-layout">
+<div class="cp-ledger"><h2>COMPOSIÇÃO MENSAL</h2>
+<div class="cp-ledger-row"><div>SALDO INICIAL<small id="initialSource"></small></div><strong id="initial">—</strong></div>
+<div class="cp-ledger-row"><span>APLICAÇÃO</span><div class="cp-amount"><strong id="application">—</strong><button id="copyApplication" disabled>COPIAR</button></div></div>
+<div class="cp-ledger-row"><label for="redemption">RESGATE<small>INFORME 0 SE NÃO HOUVER</small></label><input id="redemption" inputmode="decimal" placeholder="0,00"></div>
+<div class="cp-ledger-row"><label for="tax">IRRF <small>NAT. 24525 · SE HOUVER</small></label><input id="tax" inputmode="decimal" value="0,00"></div>
+<div class="cp-ledger-row cp-totalrow"><span>SALDO FINAL BRUTO</span><div class="cp-amount"><strong id="gross">—</strong><button id="copyGross">COPIAR</button></div></div>
+<div id="manualInitialBox" class="cp-prior" hidden>
 <div class="cp-row"><div class="cp-drop"><input id="priorPdf" type="file" accept=".pdf,application/pdf" hidden><button type="button" class="cp-primary" id="priorButton">IMPORTAR PDF DO MÊS ANTERIOR</button></div><span class="cp-muted">SEM SALDO ANTERIOR NO HISTÓRICO.</span></div>
 <p id="priorStatus" class="cp-msg" role="status" aria-live="polite"></p>
 <div id="priorReview" hidden><p>CONFIRA OS DOIS TOTAIS DA POSIÇÃO ANTERIOR ANTES DE SALVAR.</p><div class="cp-grid"><label>IR/IOF PREVISTO<input id="priorTax" inputmode="decimal"></label><label>VALOR LÍQUIDO<input id="priorNet" inputmode="decimal"></label></div><button type="button" id="confirmPrior">CONFIRMAR TOTAIS E CALCULAR SALDO INICIAL</button></div>
 <details style="margin-top:10px"><summary>INFORMAR SALDO MANUALMENTE (OPCIONAL)</summary><label class="cp-field"><span id="manualInitialLabel">SALDO INICIAL</span><input id="manualInitial" inputmode="decimal" placeholder="0,00"></label></details>
 </div>
-</section>
-<section class="cp-box">
-<h2>VALORES PARA LANÇAMENTO</h2>
-<div class="cp-grid">
-<label class="cp-field">RESGATE (VALOR POSITIVO; INFORME 0 SE NÃO HOUVER)<input id="redemption" inputmode="decimal" placeholder="INFORME O VALOR"></label>
-<label class="cp-field">IRRF NAT. 24525 (VALOR RETIDO, SE HOUVER)<input id="tax" inputmode="decimal" value="0,00"></label>
-<div class="cp-tile cp-result"><small>RENDIMENTO NAT. 12002</small><strong id="yield">—</strong><button id="copyYield" disabled>COPIAR</button></div>
+
 </div>
-<p id="calcStatus" class="cp-muted"></p>
-<div class="cp-row"><button id="save" class="cp-primary" disabled>SALVAR COMPOSIÇÃO</button><button id="copyAll" disabled>COPIAR COMPOSIÇÃO</button></div>
+<div class="cp-side"><div class="cp-result"><small>RENDIMENTO · NAT. 12002</small><strong id="yield">—</strong><button id="copyYield" disabled>COPIAR VALOR</button></div>
+<h2>TOTAIS DO PDF</h2>
+<div class="cp-ledger-row"><span>IR/IOF PREVISTO</span><strong id="taxEstimate">—</strong></div>
+<div class="cp-ledger-row"><span>VALOR LÍQUIDO</span><strong id="net">—</strong></div>
+</div></div>
+<div class="cp-actions"><p id="calcStatus" class="cp-muted"></p><button id="copyAll" disabled>COPIAR COMPOSIÇÃO</button><button id="save" class="cp-primary" disabled>FINALIZAR COMPOSIÇÃO</button></div>
 </section>
 <section class="cp-box"><details><summary>DETALHAMENTO DAS APLICAÇÕES / CONFERÊNCIA</summary><p id="detailText" class="cp-muted"></p><div class="cp-table"><table><thead><tr><th>APLICAÇÃO</th><th>VENCIMENTO</th><th>APLICADO</th><th>BRUTO</th><th>IR/IOF</th><th>LÍQUIDO</th><th>STATUS</th></tr></thead><tbody id="titles"></tbody></table></div></details></section>
 </section>
 <section class="cp-box">
 <h2>HISTÓRICO FRANCE</h2>
-<p class="cp-muted">SALVO NESTE NAVEGADOR. CADA COMPETÊNCIA É ÚNICA.</p>
-<div class="cp-table"><table><thead><tr><th>COMPETÊNCIA</th><th>SALDO INICIAL</th><th>APLICAÇÃO</th><th>RESGATE</th><th>IRRF</th><th>RENDIMENTO</th><th>SALDO FINAL</th><th>AÇÃO</th></tr></thead><tbody id="history"></tbody></table></div>
+<p class="cp-muted">POSIÇÕES REGISTRADAS AUTOMATICAMENTE NESTE NAVEGADOR.</p>
+<div class="cp-table"><table><thead><tr><th>COMPETÊNCIA</th><th>SALDO INICIAL</th><th>APLICAÇÃO</th><th>RESGATE</th><th>IRRF</th><th>RENDIMENTO</th><th>SALDO FINAL</th><th>STATUS</th><th>AÇÃO</th></tr></thead><tbody id="history"></tbody></table></div>
 <p id="emptyHistory" class="cp-muted">NENHUMA COMPOSIÇÃO SALVA.</p>
 </section>
 </div>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
-<script src="app.js?v=20261202-6"></script>
+<script src="app.js?v=20261202-7"></script>
 </body></html>
