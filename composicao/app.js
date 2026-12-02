@@ -10,15 +10,34 @@ function nums(s){return [...s.replace(/§(?=\d)/g,'5').matchAll(numberPattern)].
 function dateKey(d){const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(d||'');if(!m)return '';const day=+m[1],month=+m[2],year=+m[3],x=new Date(Date.UTC(year,month-1,day));return x.getUTCDate()===day&&x.getUTCMonth()===month-1&&x.getUTCFullYear()===year?m[3]+'-'+m[2]:'';}
 function prevMonth(m){let [y,n]=m.split('-').map(Number);return n===1?(y-1)+'-12':y+'-'+String(n-1).padStart(2,'0');}
 function label(m){return m.slice(5)+'/'+m.slice(0,4);}
+// A competência é exclusivamente o mês/ano da DATA BASE do cabeçalho.
+// Os saldos são exclusivamente os dois valores da linha TOTAL, na ordem do relatório.
+function reportReference(lines){
+ const firstTitle=lines.findIndex(l=>/^\s*LC\s*POS\b/i.test(l));
+ const header=lines.slice(0,firstTitle<0?lines.length:firstTitle).join('\n').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
+ const dates=[...header.matchAll(/\bDATA[ \t]*[-–]?[ \t]*BASE[ \t]*:?[ \t]*(?:\n[ \t]*)?(\d{2}\/\d{2}\/\d{4})(?!\d)/g)].map(m=>m[1]);
+ const distinct=[...new Set(dates)];
+ if(distinct.length!==1||!dateKey(distinct[0]))throw Error('DATA BASE DO CABEÇALHO NÃO IDENTIFICADA COM SEGURANÇA.');
+ return {date:distinct[0],month:dateKey(distinct[0])};
+}
+function reportTotal(lines){
+ // Não procura valores em linhas de aplicações ou em outros subtotais.
+ const i=lines.findLastIndex(line=>/^\s*TOTAL\b/i.test(line));
+ if(i<0)return null;
+ const tail=lines[i].replace(/^\s*TOTAL\b\s*:?\s*/i,'');
+ let a=nums(tail);
+ if(!tail&&i+1<lines.length&&/^[\d.,\s]+$/.test(lines[i+1]))a=nums(lines[i+1]);
+ return a.length===2&&a.every(n=>Number.isSafeInteger(n)&&n>=0)?a:null;
+}
+const monthNames=['JANEIRO','FEVEREIRO','MARÇO','ABRIL','MAIO','JUNHO','JULHO','AGOSTO','SETEMBRO','OUTUBRO','NOVEMBRO','DEZEMBRO'];
+function namedMonth(m){return monthNames[Number(m.slice(5))-1]+'/'+m.slice(0,4);}
 function parse(text){
  const lines=text.replace(/\r/g,'').replace(/[|]/g,' ').split('\n').map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean);
  const all=lines.join('\n').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
  const client=all.match(/CLIENTE\s*:?\s*([^\n]+)/),document=all.match(/CNPJ\s*:?\s*(\d{2}[.\s]?\d{3}[.\s]?\d{3}[\/\s]?\d{4}[-\s]?\d{2})/); if(!client||!/\bFRANCE\b/.test(client[1])||!document)throw Error('EMPRESA / CNPJ FRANCE NÃO CONFIRMADO.'); const cnpj=document[1].replace(/\D/g,'');
- const d=all.match(/DATA\s*BASE\s*:?\s*(\d{2}\/\d{2}\/\d{4})/);
- const month=d&&dateKey(d[1]);if(!month)throw Error('DATA-BASE NÃO IDENTIFICADA.');
- let total=null,rows=[];
+ const {date,month}=reportReference(lines);
+ const total=reportTotal(lines);let rows=[];
  for(const line of lines){
-  if(/\bTOTAL\b/i.test(line)){const a=nums(line);if(a.length===2)total=a;continue;}
   if(!/^\s*LC\s*POS\b/i.test(line))continue;
   const dates=[...line.matchAll(/\d{2}\/\d{2}\/\d{4}/g)].map(x=>x[0]);
   const a=nums(line);
@@ -28,17 +47,16 @@ function parse(text){
  if(!total||!rows.length)throw Error('TOTAIS OU APLICAÇÕES NÃO RECONHECIDOS.');
  const sum=k=>rows.reduce((s,r)=>s+r[k],0);
  if(sum('tax')!==total[0]||sum('net')!==total[1]||sum('gross')!==total[0]+total[1])throw Error('A SOMA DOS TÍTULOS NÃO CONFERE COM O TOTAL DO PDF.');
- return {month,date:d[1],client:client[1],cnpj,tax:total[0],net:total[1],gross:total[0]+total[1],rows};
+ return {month,date,client:client[1],cnpj,tax:total[0],net:total[1],gross:total[0]+total[1],rows};
 }
 function parseForReview(text){
  const lines=text.replace(/\r/g,'').replace(/[|]/g,' ').split('\n').map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean);
  const all=lines.join('\n').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
  const client=all.match(/CLIENTE\s*:?\s*([^\n]+)/),doc=all.match(/CNPJ\s*:?\s*(\d{2}[.\s]?\d{3}[.\s]?\d{3}[\/\s]?\d{4}[-\s]?\d{2})/);
- const d=all.match(/DATA\s*BASE\s*:?\s*(\d{2}\/\d{2}\/\d{4})/),month=d&&dateKey(d[1]);
- if(!client||!/\bFRANCE\b/.test(client[1])||!doc||!month)throw Error('NÃO FOI POSSÍVEL CONFIRMAR EMPRESA, CNPJ E DATA-BASE NO PDF.');
- let total=null,rows=[],uncertain=0;
+ const {date,month}=reportReference(lines);
+ if(!client||!/\bFRANCE\b/.test(client[1])||!doc)throw Error('NÃO FOI POSSÍVEL CONFIRMAR EMPRESA, CNPJ E DATA-BASE NO PDF.');
+ const total=reportTotal(lines);let rows=[],uncertain=0;
  for(const line of lines){
-  if(/\bTOTAL\b/i.test(line)){const a=nums(line);if(a.length===2&&a.every(x=>Number.isSafeInteger(x)&&x>=0))total=a;continue;}
   if(!/^\s*LC\s*POS\b/i.test(line))continue;
   const dates=[...line.matchAll(/\d{2}\/\d{2}\/\d{4}/g)].map(x=>x[0]);
   const a=nums(line);
@@ -48,7 +66,7 @@ function parseForReview(text){
  }
  if(!rows.length)throw Error('NENHUMA APLICAÇÃO RECONHECIDA COM SEGURANÇA.');
  const application=uncertain?null:rows.filter(r=>dateKey(r.date)===month).reduce((n,r)=>n+r.principal,0);
- return {month,date:d[1],client:client[1],cnpj:doc[1].replace(/\D/g,''),tax:total?total[0]:null,net:total?total[1]:null,gross:total?total[0]+total[1]:null,rows,review:true,reviewApplication:application,uncertain};
+ return {month,date,client:client[1],cnpj:doc[1].replace(/\D/g,''),tax:total?total[0]:null,net:total?total[1]:null,gross:total?total[0]+total[1]:null,rows,review:true,reviewApplication:application,uncertain};
 }
 function pdfLines(items){
  const groups=[];
@@ -118,7 +136,7 @@ let history={};try{history=JSON.parse(localStorage.getItem(KEY)||'{}');if(!histo
 let current=null,busy=false;
 function status(s,error=false){$('message').textContent=s;$('message').dataset.error=String(error);}
 function write(next){localStorage.setItem(KEY,JSON.stringify(next));history=next;renderHistory();}
-function baseline(){if(!current)return null;const key=prevMonth(current.month);const p=history[key]?.position;return p&&p.cnpj===current.cnpj?p:null;}
+function baseline(){if(!current)return null;const key=prevMonth(current.month);const p=history[key]?.position;return p&&p.cnpj===current.cnpj&&p.month===key&&Number.isSafeInteger(p.gross)&&(!p.review||p.reviewConfirmed)?p:null;}
 const keyOf=r=>[r.date,r.due,r.principal].join('|');
 function movement(){
  if(!current)return {application:null,missing:[]};
@@ -149,10 +167,11 @@ function render(){
  $('work').hidden=!current;if(!current)return;
  if(current.review){current.tax=cents($('reviewTax').value);current.net=cents($('reviewNet').value);current.gross=[current.tax,current.net].every(n=>Number.isSafeInteger(n)&&n>=0)?current.tax+current.net:null;current.reviewApplication=cents($('reviewApplication').value);current.reviewConfirmed=$('reviewConfirmed').checked;}
  const base=baseline(),m=movement(),v=values();
- $('period').textContent=current.client+' · '+label(current.month)+' · DATA-BASE '+current.date;
+ $('period').textContent=current.client+' · COMPETÊNCIA: '+namedMonth(current.month)+' · DATA BASE: '+current.date;
  $('count').textContent=current.rows.length+' TÍTULOS · '+(current.ocr?'OCR':'PDF COM TEXTO');
  $('manualInitialBox').hidden=!!base;
- $('initial').textContent=money(base?base.gross:cents($('manualInitial').value));$('initialSource').textContent=base?'POSIÇÃO '+label(base.month):'PREENCHIMENTO MANUAL';
+ $('manualInitialLabel').textContent='SALDO INICIAL · SALDO FINAL DE '+namedMonth(prevMonth(current.month));
+ $('initial').textContent=money(base?base.gross:cents($('manualInitial').value));$('initialSource').textContent=base?'SALDO FINAL DE '+namedMonth(base.month):'INFORME O SALDO FINAL DE '+namedMonth(prevMonth(current.month));
  $('application').textContent=money(m.application);$('taxEstimate').textContent=money(current.tax);$('net').textContent=money(current.net);$('gross').textContent=money(current.gross);
  $('yield').textContent=money(v?.yieldValue);$('yield').className=v?(v.yieldValue<0?'cp-negative':'cp-positive'):'';
  $('calcStatus').textContent=v?'RENDIMENTO = SALDO FINAL BRUTO − SALDO INICIAL − APLICAÇÃO + RESGATE + IRRF RETIDO.':'INFORME O SALDO INICIAL (SE NECESSÁRIO), O RESGATE E O IRRF PARA CALCULAR.';
@@ -163,7 +182,7 @@ function renderHistory(){
  const body=$('history');body.replaceChildren();const months=Object.keys(history).filter(k=>history[k]?.position&&history[k]?.values).sort().reverse();$('emptyHistory').hidden=!!months.length;
  for(const m of months){const rec=history[m],v=rec.values,tr=document.createElement('tr');
  const prior=history[prevMonth(m)]?.position;const changed=prior&&prior.gross!==v.initial;
- [label(m)+(changed?' (REVISAR SALDO INICIAL)':''),fmt(v.initial),fmt(v.application),fmt(-v.redemption),fmt(-v.tax),fmt(v.yieldValue),fmt(v.gross)].forEach(x=>{const td=document.createElement('td');td.textContent=x;tr.append(td);});
+ [namedMonth(m)+(changed?' (REVISAR SALDO INICIAL)':''),fmt(v.initial),fmt(v.application),fmt(-v.redemption),fmt(-v.tax),fmt(v.yieldValue),fmt(v.gross)].forEach(x=>{const td=document.createElement('td');td.textContent=x;tr.append(td);});
  const td=document.createElement('td'),b=document.createElement('button');b.textContent='ABRIR';b.addEventListener('click',()=>{current=rec.position;setupReview(current);$('manualInitial').value=fmt(v.initial);$('redemption').value=fmt(v.redemption);$('tax').value=fmt(v.tax);$('currentName').textContent=current.file||'';status(changed?'SALDO ANTERIOR ALTERADO. REVISE E SALVE NOVAMENTE.':'COMPOSIÇÃO CARREGADA.');render();});td.append(b);tr.append(td);body.append(tr);
  }
 }
