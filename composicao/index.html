@@ -22,7 +22,6 @@
 <h2>FRANCE · SANTANDER RCI · LETRA DE CÂMBIO</h2>
 <div class="cp-grid">
 <label class="cp-drop">POSIÇÃO DO MÊS (PDF)<input id="currentPdf" type="file" accept=".pdf,application/pdf"><span id="currentName" class="cp-muted"></span></label>
-<label class="cp-drop">POSIÇÃO DO MÊS ANTERIOR (PRIMEIRO ACESSO / OPCIONAL)<input id="previousPdf" type="file" accept=".pdf,application/pdf"><span id="previousName" class="cp-muted">OU UTILIZE O HISTÓRICO SALVO.</span></label>
 </div>
 <p id="message" class="cp-msg" role="status" aria-live="polite">CARREGUE O RELATÓRIO DO MÊS.</p>
 </section>
@@ -36,7 +35,7 @@
 <div class="cp-tile"><small>VALOR LÍQUIDO</small><strong id="net">—</strong></div>
 <div class="cp-tile"><small>SALDO FINAL BRUTO</small><strong id="gross">—</strong><button id="copyGross">COPIAR</button></div>
 </div>
-<div id="manualInitialBox" class="cp-row" style="margin-top:12px" hidden><label class="cp-field">SALDO INICIAL MANUAL (SE NÃO HOUVER PDF ANTERIOR)<input id="manualInitial" inputmode="decimal" placeholder="0,00"></label></div>
+<div id="manualInitialBox" class="cp-row" style="margin-top:12px" hidden><label class="cp-field">SALDO INICIAL (INFORME O SALDO FINAL DO MÊS ANTERIOR)<input id="manualInitial" inputmode="decimal" placeholder="0,00"></label></div>
 </section>
 <section class="cp-box">
 <h2>VALORES PARA LANÇAMENTO</h2>
@@ -128,10 +127,10 @@ async function readPDF(file,progress){
  }finally{if(worker)await worker.terminate();await task.destroy();}
 }
 let history={};try{history=JSON.parse(localStorage.getItem(KEY)||'{}');if(!history||Array.isArray(history)||typeof history!=='object')history={};}catch(e){history={};}
-let current=null,previous=null,busy=false;
+let current=null,busy=false;
 function status(s,error=false){$('message').textContent=s;$('message').dataset.error=String(error);}
 function write(next){localStorage.setItem(KEY,JSON.stringify(next));history=next;renderHistory();}
-function baseline(){if(!current)return null;const key=prevMonth(current.month);if(previous&&previous.month===key&&previous.cnpj===current.cnpj)return previous;const p=history[key]?.position;return p&&p.cnpj===current.cnpj?p:null;}
+function baseline(){if(!current)return null;const key=prevMonth(current.month);const p=history[key]?.position;return p&&p.cnpj===current.cnpj?p:null;}
 const keyOf=r=>[r.date,r.due,r.principal].join('|');
 function movement(){
  if(!current)return {application:null,missing:[]};
@@ -175,32 +174,25 @@ function renderHistory(){
  for(const m of months){const rec=history[m],v=rec.values,tr=document.createElement('tr');
  const prior=history[prevMonth(m)]?.position;const changed=prior&&prior.gross!==v.initial;
  [label(m)+(changed?' (REVISAR SALDO INICIAL)':''),fmt(v.initial),fmt(v.application),fmt(-v.redemption),fmt(-v.tax),fmt(v.yieldValue),fmt(v.gross)].forEach(x=>{const td=document.createElement('td');td.textContent=x;tr.append(td);});
- const td=document.createElement('td'),b=document.createElement('button');b.textContent='ABRIR';b.addEventListener('click',()=>{current=rec.position;previous=null;$('manualInitial').value=fmt(v.initial);$('redemption').value=fmt(v.redemption);$('tax').value=fmt(v.tax);$('currentName').textContent=current.file||'';$('previousName').textContent='OU UTILIZE O HISTÓRICO SALVO.';status(changed?'SALDO ANTERIOR ALTERADO. REVISE E SALVE NOVAMENTE.':'COMPOSIÇÃO CARREGADA.');render();});td.append(b);tr.append(td);body.append(tr);
+ const td=document.createElement('td'),b=document.createElement('button');b.textContent='ABRIR';b.addEventListener('click',()=>{current=rec.position;$('manualInitial').value=fmt(v.initial);$('redemption').value=fmt(v.redemption);$('tax').value=fmt(v.tax);$('currentName').textContent=current.file||'';status(changed?'SALDO ANTERIOR ALTERADO. REVISE E SALVE NOVAMENTE.':'COMPOSIÇÃO CARREGADA.');render();});td.append(b);tr.append(td);body.append(tr);
  }
 }
-async function importFile(input,prior){
- const file=input.files?.[0];if(!file||busy)return;busy=true;$('currentPdf').disabled=$('previousPdf').disabled=true;render();
+async function importFile(input){
+ const file=input.files?.[0];if(!file||busy)return;busy=true;$('currentPdf').disabled=true;render();
  try{
  const p=await readPDF(file,s=>status(s));
- if(prior){
- if(current&&(p.month!==prevMonth(current.month)||p.cnpj!==current.cnpj))throw Error('O PDF ANTERIOR DEVE SER DA COMPETÊNCIA IMEDIATAMENTE ANTERIOR.');
- const existing=history[p.month];if(existing&&JSON.stringify(existing.position.rows)!==JSON.stringify(p.rows))throw Error('JÁ EXISTE UMA POSIÇÃO DIFERENTE SALVA NESTA COMPETÊNCIA. ABRA O MÊS E REVISE ANTES.');
- previous=p;$('previousName').textContent=p.file+' · '+label(p.month);
- status('POSIÇÃO ANTERIOR CARREGADA. CONFIRA A COMPETÊNCIA.');
- }else{
- current=p;if(previous&&(previous.month!==prevMonth(p.month)||previous.cnpj!==p.cnpj)){previous=null;$('previousName').textContent='OU UTILIZE O HISTÓRICO SALVO.';}
+ current=p;
  const saved=history[p.month];if(saved&&saved.position.cnpj!==p.cnpj)throw Error('CNPJ DIFERENTE DA POSIÇÃO SALVA.');const same=saved&&JSON.stringify(saved.position.rows)===JSON.stringify(p.rows);
  $('currentName').textContent=p.file;$('manualInitial').value=same&&saved.values?fmt(saved.values.initial):'';$('redemption').value=same&&saved.values?fmt(saved.values.redemption):'';$('tax').value=same&&saved.values?fmt(saved.values.tax):'0,00';
  status(same?'COMPETÊNCIA JÁ IMPORTADA. DADOS REUTILIZADOS SEM DUPLICAR.':'PDF PROCESSADO: '+p.rows.length+' TÍTULOS. CONFIRA OS VALORES.');
- }
- }catch(e){if(!prior){current=null;$('currentName').textContent='';}status('NÃO FOI POSSÍVEL PROCESSAR: '+(e.message||e),true);}
- finally{busy=false;$('currentPdf').disabled=$('previousPdf').disabled=false;input.value='';render();}
+ }catch(e){current=null;$('currentName').textContent='';status('NÃO FOI POSSÍVEL PROCESSAR: '+(e.message||e),true);}
+ finally{busy=false;$('currentPdf').disabled=false;input.value='';render();}
 }
-$('currentPdf').addEventListener('change',e=>importFile(e.target,false));$('previousPdf').addEventListener('change',e=>importFile(e.target,true));
+$('currentPdf').addEventListener('change',e=>importFile(e.target));
 ['manualInitial','redemption','tax'].forEach(id=>$(id).addEventListener('input',render));
 $('save').onclick=()=>{const v=values();if(!v||busy)return;try{
  const existing=history[current.month];if(existing?.values&&!confirm('ATUALIZAR A COMPOSIÇÃO DE '+label(current.month)+'?'))return;
- const next={...history};if(previous&&previous.month===prevMonth(current.month)&&!next[previous.month])next[previous.month]={position:previous};
+ const next={...history};
  next[current.month]={position:current,values:v,savedAt:new Date().toISOString()};write(next);status('COMPOSIÇÃO SALVA SEM DUPLICIDADE.');
  }catch(e){status('NÃO FOI POSSÍVEL SALVAR NO NAVEGADOR: '+e.message,true);}};
 async function copy(t){try{await navigator.clipboard.writeText(t);status('VALOR COPIADO.');}catch(e){status('NÃO FOI POSSÍVEL COPIAR AUTOMATICAMENTE. SELECIONE O VALOR.',true);}}
