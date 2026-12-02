@@ -131,7 +131,7 @@ function targetedPosition(ref,results,totalText,expectedRows){
  const rows=results.filter(r=>r.row).map(r=>r.row),selected=results.filter(r=>r.date&&dateKey(r.date).slice(0,7)===ref.month);
  const complete=results.length===expectedRows&&results.every(r=>r.date)&&selected.every(r=>r.row);
  let net=null,verifiedTotal=false;
- const line=totalText.split(/\r?\n/).map(l=>l.trim()).filter(l=>/^TOTAL\b/i.test(l)).pop();
+ const totalLines=totalText.split(/\r?\n/).map(l=>l.trim()).filter(l=>/^TOTAL\b/i.test(l));const line=totalLines.length===1?totalLines[0]:null;
  if(line){
  const tokens=line.replace(/^TOTAL\s*/i,'').split(/\s+/);
  if(tokens.length===5){try{net=numericCells(tokens,false)[4];verifiedTotal=true;}catch(e){net=us(tokens[4]);}}
@@ -187,8 +187,8 @@ async function read(file){
  const text=texts.join('\n');attempts.push({text,count});
  try{const p=parse(text,count);p.file=file.name;return p;}catch(e){if(scale===4)continue;}
  }
- if(targetRef&&targeted.length){const p=targetedPosition(targetRef,targeted,targetText,targetCount);if(!p.review){p.file=file.name;return p;}}
- const candidates=[];if(targetRef&&targeted.length)candidates.push(targetedPosition(targetRef,targeted,targetText,targetCount));for(const a of attempts){try{candidates.push(reviewParse(a.text,a.count));}catch(e){}}
+ if(targetRef&&targeted.length&&targetCount===attempts.at(-1)?.count){const p=targetedPosition(targetRef,targeted,targetText,targetCount);if(!p.review){p.file=file.name;return p;}}
+ const candidates=[];if(targetRef&&targeted.length&&targetCount===attempts.at(-1)?.count)candidates.push(targetedPosition(targetRef,targeted,targetText,targetCount));for(const a of attempts){try{candidates.push(reviewParse(a.text,a.count));}catch(e){}}
  if(!candidates.length)throw Error('NÃO FOI POSSÍVEL CONFIRMAR A DATA DO PORTFÓLIO E A EMPRESA. ENVIE UMA CÓPIA MAIS NÍTIDA.');
  candidates.sort((a,b)=>Number(b.principal!==null)-Number(a.principal!==null)||Number(b.net!==null)-Number(a.net!==null)||Number(!!b.focused)-Number(!!a.focused)||b.rows.length-a.rows.length);
  const p=candidates[0];p.file=file.name;return p;
