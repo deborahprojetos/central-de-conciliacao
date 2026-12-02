@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>COMPOSIÇÃO · Central Financeira</title>
+<link rel="icon" href="../favicon-df.svg">
+<link rel="stylesheet" href="../ui-premium.css?v=wide-20261127">
+<link rel="stylesheet" href="../shell.css?v=2.7">
+<script src="../shell.js?v=2.9"></script>
+<style>
+.comp{width:100%;max-width:none;margin:0;padding:14px;box-sizing:border-box;color:#17233b;font:14px system-ui,sans-serif;text-transform:uppercase}
+.comp *{box-sizing:border-box;user-select:text}.comp [hidden]{display:none!important}.comp h1{font-size:24px;margin:0 0 12px}.comp h2{font-size:15px;margin:0 0 12px}.comp p{margin:6px 0}.cp-box{background:#fff;border:1px solid #dce4ed;border-radius:12px;padding:14px;margin:0 0 12px;min-width:0}.cp-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.cp-row>*{min-width:0}.cp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px}.cp-tile{border:1px solid #dce4ed;border-radius:9px;padding:12px;min-width:0}.cp-tile strong{display:block;font-size:clamp(17px,1.7vw,23px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;margin:5px 0}.cp-tile small,.cp-muted{color:#526477;font-size:12px}.comp button,.comp input,.comp select{font:inherit;text-transform:uppercase;border:1px solid #bdcbd9;border-radius:7px;padding:9px;max-width:100%}.comp button{cursor:pointer;background:#fff;color:#173b5d;font-weight:650}.comp button:disabled{opacity:.55;cursor:not-allowed}.comp button.cp-primary,.comp button[aria-pressed=true]{background:#123a5a;color:#fff;border-color:#123a5a}.comp input:not([type=file]),.comp select{width:100%;background:#fff;color:#17233b}.comp label{display:block;font-size:12px;font-weight:650}.comp label input{display:block;margin-top:6px}.cp-drop{border:1px dashed #aabdd0;border-radius:8px;padding:13px;overflow-wrap:anywhere}.cp-drop input{width:100%;margin-top:8px}.cp-msg{color:#173b5d;font-weight:650;white-space:pre-line}.cp-msg[data-error=true]{color:#a32121}.cp-table{overflow:auto}.cp-table table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:13px}.cp-table th,.cp-table td{text-align:left;padding:9px;border-bottom:1px solid #e5eaf0}.cp-table th:not(:first-child),.cp-table td:not(:first-child){text-align:right}.cp-result{border-left:4px solid #187453}.cp-result strong{font-size:27px}.comp details summary{cursor:pointer;font-weight:700}.cp-spread{justify-content:space-between}.cp-field{min-width:0}.cp-negative{color:#a32121}.cp-positive{color:#187453}@media(max-width:600px){.comp{padding:8px}.cp-box{padding:10px}}
+</style>
+</head>
+<body>
+<main class="comp" data-company-filter>
+<h1>COMPOSIÇÃO</h1>
+<section class="cp-box cp-row" aria-label="EMPRESA"><strong>EMPRESA</strong><button id="france" aria-pressed="true">FRANCE</button><button id="motors" aria-pressed="false">MOTORS</button></section>
+<section id="motorsPanel" class="cp-box" hidden><h2>MOTORS</h2><p>MODELO A DEFINIR APÓS A VALIDAÇÃO DA FRANCE.</p></section>
+<div id="francePanel">
+<section class="cp-box">
+<h2>FRANCE · SANTANDER RCI · LETRA DE CÂMBIO</h2>
+<div class="cp-grid">
+<label class="cp-drop">POSIÇÃO DO MÊS (PDF)<input id="currentPdf" type="file" accept=".pdf,application/pdf"><span id="currentName" class="cp-muted"></span></label>
+<label class="cp-drop">POSIÇÃO DO MÊS ANTERIOR (PRIMEIRO ACESSO / OPCIONAL)<input id="previousPdf" type="file" accept=".pdf,application/pdf"><span id="previousName" class="cp-muted">OU UTILIZE O HISTÓRICO SALVO.</span></label>
+</div>
+<p id="message" class="cp-msg" role="status" aria-live="polite">CARREGUE O RELATÓRIO DO MÊS.</p>
+</section>
+<section id="work" hidden>
+<section class="cp-box">
+<div class="cp-row cp-spread"><h2 id="period"></h2><span id="count" class="cp-muted"></span></div>
+<div class="cp-grid">
+<div class="cp-tile"><small>SALDO INICIAL</small><strong id="initial">—</strong><small id="initialSource"></small></div>
+<div class="cp-tile"><small>APLICAÇÃO</small><strong id="application">—</strong><button id="copyApplication" disabled>COPIAR</button></div>
+<div class="cp-tile"><small>IR/IOF PREVISTO</small><strong id="taxEstimate">—</strong></div>
+<div class="cp-tile"><small>VALOR LÍQUIDO</small><strong id="net">—</strong></div>
+<div class="cp-tile"><small>SALDO FINAL BRUTO</small><strong id="gross">—</strong><button id="copyGross">COPIAR</button></div>
+</div>
+<div id="manualInitialBox" class="cp-row" style="margin-top:12px" hidden><label class="cp-field">SALDO INICIAL MANUAL (SE NÃO HOUVER PDF ANTERIOR)<input id="manualInitial" inputmode="decimal" placeholder="0,00"></label></div>
+</section>
+<section class="cp-box">
+<h2>VALORES PARA LANÇAMENTO</h2>
+<div class="cp-grid">
+<label class="cp-field">RESGATE (VALOR POSITIVO; INFORME 0 SE NÃO HOUVER)<input id="redemption" inputmode="decimal" placeholder="INFORME O VALOR"></label>
+<label class="cp-field">IRRF NAT. 24525 (VALOR RETIDO, SE HOUVER)<input id="tax" inputmode="decimal" value="0,00"></label>
+<div class="cp-tile cp-result"><small>RENDIMENTO NAT. 12002</small><strong id="yield">—</strong><button id="copyYield" disabled>COPIAR</button></div>
+</div>
+<p id="calcStatus" class="cp-muted"></p>
+<div class="cp-row"><button id="save" class="cp-primary" disabled>SALVAR COMPOSIÇÃO</button><button id="copyAll" disabled>COPIAR COMPOSIÇÃO</button></div>
+</section>
+<section class="cp-box"><details><summary>DETALHAMENTO DAS APLICAÇÕES / CONFERÊNCIA</summary><p id="detailText" class="cp-muted"></p><div class="cp-table"><table><thead><tr><th>APLICAÇÃO</th><th>VENCIMENTO</th><th>APLICADO</th><th>BRUTO</th><th>IR/IOF</th><th>LÍQUIDO</th><th>STATUS</th></tr></thead><tbody id="titles"></tbody></table></div></details></section>
+</section>
+<section class="cp-box">
+<h2>HISTÓRICO FRANCE</h2>
+<p class="cp-muted">SALVO NESTE NAVEGADOR. CADA COMPETÊNCIA É ÚNICA.</p>
+<div class="cp-table"><table><thead><tr><th>COMPETÊNCIA</th><th>SALDO INICIAL</th><th>APLICAÇÃO</th><th>RESGATE</th><th>IRRF</th><th>RENDIMENTO</th><th>SALDO FINAL</th><th>AÇÃO</th></tr></thead><tbody id="history"></tbody></table></div>
+<p id="emptyHistory" class="cp-muted">NENHUMA COMPOSIÇÃO SALVA.</p>
+</section>
+</div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script>
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+const KEY='cf:composicao:france:v1';
+const fmt=n=>Number.isSafeInteger(n)?(n/100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
+const money=n=>Number.isSafeInteger(n)?'R$ '+fmt(n):'—';
+const numberPattern=/-?(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2}(?!\d)/g;
+function cents(s){const v=String(s??'').trim().replace(/\s|R\$/g,'');if(!/^-?(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{1,2})?$/.test(v))return null;const n=Math.round(Number(v.replace(/\./g,'').replace(',','.'))*100);return Number.isSafeInteger(n)?n:null;}
+function nums(s){return [...s.matchAll(numberPattern)].map(m=>cents(m[0]));}
+function dateKey(d){const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(d||'');if(!m)return '';const day=+m[1],month=+m[2],year=+m[3],x=new Date(Date.UTC(year,month-1,day));return x.getUTCDate()===day&&x.getUTCMonth()===month-1&&x.getUTCFullYear()===year?m[3]+'-'+m[2]:'';}
+function prevMonth(m){let [y,n]=m.split('-').map(Number);return n===1?(y-1)+'-12':y+'-'+String(n-1).padStart(2,'0');}
+function label(m){return m.slice(5)+'/'+m.slice(0,4);}
+function parse(text){
+ const lines=text.replace(/\r/g,'').replace(/[|]/g,' ').split('\n').map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean);
+ const all=lines.join('\n').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
+ if(!/NASA\s+FRANCE\s+VEICULOS/.test(all)||!/22[.\s]?424[.\s]?304[\/\s]?0001[-\s]?19/.test(all))throw Error('EMPRESA / CNPJ FRANCE NÃO CONFIRMADO.');
+ const d=all.match(/DATA\s*BASE\s*:?\s*(\d{2}\/\d{2}\/\d{4})/);
+ const month=d&&dateKey(d[1]);if(!month)throw Error('DATA-BASE NÃO IDENTIFICADA.');
+ let total=null,rows=[];
+ for(const line of lines){
+  if(/\bTOTAL\b/i.test(line)){const a=nums(line);if(a.length===2)total=a;continue;}
+  if(!/^\s*LC\s*POS\b/i.test(line))continue;
+  const dates=[...line.matchAll(/\d{2}\/\d{2}\/\d{4}/g)].map(x=>x[0]);
+  const a=nums(line);
+  if(dates.length!==2||!dateKey(dates[0])||!dateKey(dates[1])||a.length!==5||a[0]!==a[1]||a.some(x=>!Number.isSafeInteger(x)||x<0)||a[2]-a[3]!==a[4]||dateKey(dates[0])>month)throw Error('LINHA DE APLICAÇÃO INCOMPLETA OU INCONSISTENTE: '+line.slice(0,110));
+  rows.push({date:dates[0],due:dates[1],principal:a[1],gross:a[2],tax:a[3],net:a[4]});
+ }
+ if(!total||!rows.length)throw Error('TOTAIS OU APLICAÇÕES NÃO RECONHECIDOS.');
+ const sum=k=>rows.reduce((s,r)=>s+r[k],0);
+ if(sum('tax')!==total[0]||sum('net')!==total[1]||sum('gross')!==total[0]+total[1])throw Error('A SOMA DOS TÍTULOS NÃO CONFERE COM O TOTAL DO PDF.');
+ return {month,date:d[1],tax:total[0],net:total[1],gross:total[0]+total[1],rows};
+}
+function pdfLines(items){
+ const groups=[];
+ for(const item of items){if(!item.str.trim())continue;const x=item.transform[4],y=item.transform[5];let row=groups.find(r=>Math.abs(r.y-y)<2.0);if(!row){row={y,items:[]};groups.push(row);}row.items.push({x,text:item.str});}
+ return groups.sort((a,b)=>b.y-a.y).map(r=>r.items.sort((a,b)=>a.x-b.x).map(i=>i.text).join(' ')).join('\n');
+}
+async function readPDF(file,progress){
+ if(!window.pdfjsLib)throw Error('LEITOR PDF INDISPONÍVEL. VERIFIQUE A CONEXÃO.');
+ pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+ const task=pdfjsLib.getDocument({data:await file.arrayBuffer(),isEvalSupported:false});
+ let worker=null;
+ try{
+ const pdf=await task.promise;let pages=[];
+ for(let i=1;i<=pdf.numPages;i++){progress('LENDO PÁGINA '+i+' DE '+pdf.numPages+'...');const page=await pdf.getPage(i);const tc=await page.getTextContent();pages.push({page,text:pdfLines(tc.items)});}
+ let parsed;
+ try{parsed=parse(pages.map(p=>p.text).join('\n'));}catch(nativeError){
+ if(pages.every(p=>p.text.length>150))throw nativeError;
+ if(!window.Tesseract)throw Error('OCR INDISPONÍVEL. UTILIZE PDF COM TEXTO OU INFORME O SALDO INICIAL MANUAL.');
+ progress('PDF DIGITALIZADO: INICIANDO OCR LOCAL...');
+ worker=await Tesseract.createWorker('eng',1,{logger:m=>{if(m.status==='recognizing text')progress('RECONHECENDO PDF DIGITALIZADO: '+Math.round(m.progress*100)+'%');}});
+ await worker.setParameters({tessedit_pageseg_mode:'6'});
+ const ocr=[];
+ for(const p of pages){
+ if(p.text.length>150){ocr.push(p.text);continue;}
+ const v=p.page.getViewport({scale:1});
+ const viewport=p.page.getViewport({scale:3,rotation:(p.page.rotate+(v.height>v.width?90:0))%360});
+ const canvas=document.createElement('canvas');canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+ await p.page.render({canvasContext:canvas.getContext('2d'),viewport}).promise;
+ const result=await worker.recognize(canvas);ocr.push(result.data.text);canvas.width=0;canvas.height=0;
+ }
+ parsed=parse(ocr.join('\n'));parsed.ocr=true;
+ }
+ parsed.file=file.name;return parsed;
+ }finally{if(worker)await worker.terminate();await task.destroy();}
+}
+let history={};try{history=JSON.parse(localStorage.getItem(KEY)||'{}');if(!history||Array.isArray(history)||typeof history!=='object')history={};}catch(e){history={};}
+let current=null,previous=null,busy=false;
+function status(s,error=false){$('message').textContent=s;$('message').dataset.error=String(error);}
+function write(next){localStorage.setItem(KEY,JSON.stringify(next));history=next;renderHistory();}
+function baseline(){if(!current)return null;const key=prevMonth(current.month);if(previous&&previous.month===key)return previous;return history[key]?.position||null;}
+const keyOf=r=>[r.date,r.due,r.principal].join('|');
+function movement(){
+ if(!current)return {application:null,missing:[]};
+ const old=baseline(),remaining=new Map();
+ if(old)old.rows.forEach(r=>{const k=keyOf(r);remaining.set(k,(remaining.get(k)||0)+1);});
+ let application=0;const fresh=[];
+ for(const r of current.rows){const k=keyOf(r),n=remaining.get(k)||0;if(n)remaining.set(k,n-1);if(dateKey(r.date)===current.month){application+=r.principal;fresh.push(r);}}
+ const missing=[];if(old)for(const r of old.rows){const k=keyOf(r),n=remaining.get(k)||0;if(n){missing.push(r);remaining.set(k,n-1);}}
+ return {application,fresh,missing};
+}
+function values(){
+ if(!current)return null;const base=baseline(),initial=base?base.gross:cents($('manualInitial').value);
+ const redemption=cents($('redemption').value),tax=cents($('tax').value),application=movement().application;
+ if([initial,redemption,tax,application].some(n=>!Number.isSafeInteger(n)||n<0))return null;
+ const yieldValue=current.gross-initial-application+redemption+tax;if(!Number.isSafeInteger(yieldValue))return null;
+ return {initial,application,redemption,tax,yieldValue,gross:current.gross};
+}
+function renderDetails(m){
+ const body=$('titles');body.replaceChildren();
+ for(const r of [...current.rows,...m.missing]){
+ const absent=m.missing.includes(r),tr=document.createElement('tr');
+ [r.date,r.due,fmt(r.principal),fmt(r.gross),fmt(r.tax),fmt(r.net),absent?'NÃO CONSTA NO MÊS ATUAL':dateKey(r.date)===current.month?'NOVA APLICAÇÃO':'VIGENTE'].forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.append(td);});body.append(tr);
+ }
+ $('detailText').textContent=m.fresh.length+' NOVA(S) APLICAÇÃO(ÕES) | '+(baseline()?m.missing.length+' TÍTULO(S) AUSENTE(S) (NÃO É VALOR DE RESGATE)':'SEM CARTEIRA ANTERIOR PARA COMPARAÇÃO')+' | SOMA DOS TÍTULOS CONFERIDA COM OS TOTAIS DO PDF.';
+}
+function render(){
+ $('work').hidden=!current;if(!current)return;
+ const base=baseline(),m=movement(),v=values();
+ $('period').textContent='NASA FRANCE VEÍCULOS LTDA · '+label(current.month)+' · DATA-BASE '+current.date;
+ $('count').textContent=current.rows.length+' TÍTULOS · '+(current.ocr?'OCR':'PDF COM TEXTO');
+ $('manualInitialBox').hidden=!!base;
+ $('initial').textContent=money(base?base.gross:cents($('manualInitial').value));$('initialSource').textContent=base?'POSIÇÃO '+label(base.month):'PREENCHIMENTO MANUAL';
+ $('application').textContent=money(m.application);$('taxEstimate').textContent=money(current.tax);$('net').textContent=money(current.net);$('gross').textContent=money(current.gross);
+ $('yield').textContent=money(v?.yieldValue);$('yield').className=v?(v.yieldValue<0?'cp-negative':'cp-positive'):'';
+ $('calcStatus').textContent=v?'RENDIMENTO = SALDO FINAL BRUTO − SALDO INICIAL − APLICAÇÃO + RESGATE + IRRF RETIDO.':'INFORME O SALDO INICIAL (SE NECESSÁRIO), O RESGATE E O IRRF PARA CALCULAR.';
+ $('save').disabled=$('copyYield').disabled=$('copyAll').disabled=!v||busy;$('copyApplication').disabled=busy;
+ renderDetails(m);
+}
+function renderHistory(){
+ const body=$('history');body.replaceChildren();const months=Object.keys(history).filter(k=>history[k]?.position&&history[k]?.values).sort().reverse();$('emptyHistory').hidden=!!months.length;
+ for(const m of months){const rec=history[m],v=rec.values,tr=document.createElement('tr');
+ const prior=history[prevMonth(m)]?.position;const changed=prior&&prior.gross!==v.initial;
+ [label(m)+(changed?' (REVISAR SALDO INICIAL)':''),fmt(v.initial),fmt(v.application),fmt(-v.redemption),fmt(-v.tax),fmt(v.yieldValue),fmt(v.gross)].forEach(x=>{const td=document.createElement('td');td.textContent=x;tr.append(td);});
+ const td=document.createElement('td'),b=document.createElement('button');b.textContent='ABRIR';b.addEventListener('click',()=>{current=rec.position;previous=null;$('manualInitial').value=fmt(v.initial);$('redemption').value=fmt(v.redemption);$('tax').value=fmt(v.tax);$('currentName').textContent=current.file||'';$('previousName').textContent='OU UTILIZE O HISTÓRICO SALVO.';status(changed?'SALDO ANTERIOR ALTERADO. REVISE E SALVE NOVAMENTE.':'COMPOSIÇÃO CARREGADA.');render();});td.append(b);tr.append(td);body.append(tr);
+ }
+}
+async function importFile(input,prior){
+ const file=input.files?.[0];if(!file||busy)return;busy=true;$('currentPdf').disabled=$('previousPdf').disabled=true;render();
+ try{
+ const p=await readPDF(file,s=>status(s));
+ if(prior){
+ if(current&&p.month!==prevMonth(current.month))throw Error('O PDF ANTERIOR DEVE SER DA COMPETÊNCIA IMEDIATAMENTE ANTERIOR.');
+ const existing=history[p.month];if(existing&&JSON.stringify(existing.position.rows)!==JSON.stringify(p.rows))throw Error('JÁ EXISTE UMA POSIÇÃO DIFERENTE SALVA NESTA COMPETÊNCIA. ABRA O MÊS E REVISE ANTES.');
+ previous=p;$('previousName').textContent=p.file+' · '+label(p.month);
+ status('POSIÇÃO ANTERIOR CARREGADA. CONFIRA A COMPETÊNCIA.');
+ }else{
+ current=p;if(previous&&previous.month!==prevMonth(p.month)){previous=null;$('previousName').textContent='OU UTILIZE O HISTÓRICO SALVO.';}
+ const saved=history[p.month];const same=saved&&JSON.stringify(saved.position.rows)===JSON.stringify(p.rows);
+ $('currentName').textContent=p.file;$('manualInitial').value=same&&saved.values?fmt(saved.values.initial):'';$('redemption').value=same&&saved.values?fmt(saved.values.redemption):'';$('tax').value=same&&saved.values?fmt(saved.values.tax):'0,00';
+ status(same?'COMPETÊNCIA JÁ IMPORTADA. DADOS REUTILIZADOS SEM DUPLICAR.':'PDF PROCESSADO: '+p.rows.length+' TÍTULOS. CONFIRA OS VALORES.');
+ }
+ }catch(e){if(!prior){current=null;$('currentName').textContent='';}status('NÃO FOI POSSÍVEL PROCESSAR: '+(e.message||e),true);}
+ finally{busy=false;$('currentPdf').disabled=$('previousPdf').disabled=false;input.value='';render();}
+}
+$('currentPdf').addEventListener('change',e=>importFile(e.target,false));$('previousPdf').addEventListener('change',e=>importFile(e.target,true));
+['manualInitial','redemption','tax'].forEach(id=>$(id).addEventListener('input',render));
+$('save').onclick=()=>{const v=values();if(!v||busy)return;try{
+ const existing=history[current.month];if(existing?.values&&!confirm('ATUALIZAR A COMPOSIÇÃO DE '+label(current.month)+'?'))return;
+ const next={...history};if(previous&&previous.month===prevMonth(current.month)&&!next[previous.month])next[previous.month]={position:previous};
+ next[current.month]={position:current,values:v,savedAt:new Date().toISOString()};write(next);status('COMPOSIÇÃO SALVA SEM DUPLICIDADE.');
+ }catch(e){status('NÃO FOI POSSÍVEL SALVAR NO NAVEGADOR: '+e.message,true);}};
+async function copy(t){try{await navigator.clipboard.writeText(t);status('VALOR COPIADO.');}catch(e){status('NÃO FOI POSSÍVEL COPIAR AUTOMATICAMENTE. SELECIONE O VALOR.',true);}}
+$('copyApplication').onclick=()=>copy(fmt(movement().application));$('copyGross').onclick=()=>copy(fmt(current.gross));$('copyYield').onclick=()=>{const v=values();if(v)copy(fmt(v.yieldValue));};
+$('copyAll').onclick=()=>{const v=values();if(v)copy(['FRANCE · SANTANDER RCI · '+label(current.month),'SALDO INICIAL: '+fmt(v.initial),'APLICAÇÃO: '+fmt(v.application),'RESGATES: '+fmt(-v.redemption),'RENDIMENTO NAT. 12002: '+fmt(v.yieldValue),'IRRF NAT. 24525: '+fmt(-v.tax),'SALDO FINAL: '+fmt(v.gross)].join('\n'));};
+function company(m){$('france').setAttribute('aria-pressed',String(m==='france'));$('motors').setAttribute('aria-pressed',String(m==='motors'));$('francePanel').hidden=m!=='france';$('motorsPanel').hidden=m!=='motors';}
+$('france').onclick=()=>company('france');$('motors').onclick=()=>company('motors');renderHistory();
+})();
+</script>
+</body></html>
