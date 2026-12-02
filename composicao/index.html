@@ -34,24 +34,20 @@
 <p id="moMessage" class="cp-msg cp-importstatus" role="status" aria-live="polite">CARREGUE O PORTFÓLIO DO MÊS.</p>
 </section>
 <section id="moWork" hidden>
-<section id="moReview" class="cp-box" hidden>
-<h2>CONFERÊNCIA NECESSÁRIA · MOTORS</h2><p>CONFIRA OS VALORES DAS APLICAÇÕES INICIADAS NA COMPETÊNCIA E O VALOR LÍQUIDO DA LINHA TOTAL DO PDF.</p>
-<div class="cp-grid"><label>VALOR PRINCIPAL<input id="moReviewPrincipal" inputmode="decimal" placeholder="CONFIRA O VALOR"></label><label>IR<input id="moReviewIR" inputmode="decimal" placeholder="CONFIRA O VALOR"></label><label>IOF<input id="moReviewIOF" inputmode="decimal" placeholder="CONFIRA O VALOR"></label><label>VALOR LÍQUIDO TOTAL<input id="moReviewNet" inputmode="decimal" placeholder="CONFIRA O VALOR"></label></div>
-<label style="display:flex;align-items:center;gap:8px;margin-top:12px"><input type="checkbox" id="moReviewCheck" style="width:auto;margin:0"> CONFERI OS QUATRO VALORES COM O RELATÓRIO ORIGINAL.</label>
-</section>
+
 <section class="cp-box">
 <div class="cp-workhead"><div><h2 id="moPeriod"></h2><span id="moDate" class="cp-muted"></span></div></div>
-<section class="cp-pdf-totals"><h2>POSIÇÃO ATUALIZADA · TOTAL DO PDF</h2><div class="cp-total-item cp-total-final"><span>VALOR LÍQUIDO</span><strong id="moNet">—</strong></div></section>
+<section class="cp-pdf-totals"><h2>POSIÇÃO ATUALIZADA · TOTAL DO PDF</h2><div class="cp-total-item cp-total-final"><span>VALOR LÍQUIDO</span><strong id="moNet">—</strong><input id="moReviewNet" inputmode="decimal" aria-label="VALOR LÍQUIDO TOTAL" placeholder="NÃO LIDO" hidden></div></section>
 <div class="cp-layout">
 <div class="cp-ledger"><h2>APLICAÇÕES INICIADAS NA COMPETÊNCIA</h2>
-<div class="cp-ledger-row"><span>VALOR PRINCIPAL</span><strong id="moPrincipal">—</strong></div>
-<div class="cp-ledger-row"><span>IR</span><strong id="moIR">—</strong></div>
-<div class="cp-ledger-row"><span>IOF</span><strong id="moIOF">—</strong></div>
+<div class="cp-ledger-row"><span>VALOR PRINCIPAL</span><strong id="moPrincipal">—</strong><input id="moReviewPrincipal" inputmode="decimal" aria-label="VALOR PRINCIPAL" placeholder="NÃO LIDO" hidden></div>
+<div class="cp-ledger-row"><span>IR</span><strong id="moIR">—</strong><input id="moReviewIR" inputmode="decimal" aria-label="IR" placeholder="NÃO LIDO" hidden></div>
+<div class="cp-ledger-row"><span>IOF</span><strong id="moIOF">—</strong><input id="moReviewIOF" inputmode="decimal" aria-label="IOF" placeholder="NÃO LIDO" hidden></div>
 <div class="cp-ledger-row"><label for="moDealer">SALDO DEALER</label><input id="moDealer" inputmode="decimal" placeholder="0,00"></div>
 </div>
 <div class="cp-side"><div class="cp-result"><small>DIFERENÇA · VALOR LÍQUIDO − SALDO DEALER</small><strong id="moDifference">—</strong></div></div>
 </div>
-<div class="cp-actions"><button id="moSave" class="cp-primary" disabled>FINALIZAR COMPOSIÇÃO</button></div>
+<div id="moReview" class="cp-muted" hidden style="margin-top:10px"><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="moReviewCheck" style="width:auto;margin:0"> CONFERI OS VALORES DA COMPETÊNCIA E O TOTAL DO PDF.</label></div><div class="cp-actions"><button id="moSave" class="cp-primary" disabled>FINALIZAR COMPOSIÇÃO</button></div>
 </section>
 <section class="cp-box"><details><summary>APLICAÇÕES DA COMPETÊNCIA / CONFERÊNCIA</summary><div class="cp-table"><table><thead><tr><th>DATA INÍCIO</th><th>APLICAÇÃO</th><th>VALOR PRINCIPAL</th><th>IR</th><th>IOF</th></tr></thead><tbody id="moRows"></tbody></table></div></details></section>
 </section>
@@ -115,5 +111,5 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 <script src="app.js?v=20261202-7"></script>
-<script src="motors.js?v=20261202-3"></script>
+<script src="motors.js?v=20261202-4"></script>
 </body></html>
