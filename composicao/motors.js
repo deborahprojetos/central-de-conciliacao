@@ -54,8 +54,8 @@ function makeMontage(canvas){
  const cols=[0,1,15,16,17,18,19],rows=[];
  for(let i=0;i<Y.length-1;i++){
  const y=Y[i][1]+3,b=Y[i+1][0]-2,hh=b-y;if(hh<8||hh>h*.035)continue;
- let ink=0;for(let yy=y;yy<b;yy++)for(let x=X[0][1]+3;x<X[2][0]-3;x++)ink+=dark[yy*w+x];
- if(ink<100)continue;
+ const ink=[0,0];for(let c=0;c<2;c++)for(let yy=y;yy<b;yy++)for(let x=X[c][1]+3;x<X[c+1][0]-2;x++)ink[c]+=dark[yy*w+x];
+ if(ink.some(n=>n<100))continue;
  const cells=cols.map(c=>({x:X[c][1]+3,y,w:X[c+1][0]-X[c][1]-5,h:hh}));
  rows.push(cells);
  }
@@ -105,7 +105,7 @@ function render(){
  const td=document.createElement('td'),b=document.createElement('button');b.textContent='ABRIR';b.disabled=busy;b.onclick=()=>{current=structuredClone(p);$('moDealer').value=r.dealer||'';$('moName').textContent=p.file||'';status('COMPOSIÇÃO CARREGADA.');render();};td.append(b);tr.append(td);body.append(tr);}
 }
 $('moImport').onclick=()=>$('moPdf').click();
-$('moPdf').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file||busy)return;busy=true;render();status('ARQUIVO RECEBIDO.');try{const p=await read(file),old=history[p.month];if(old&&old.finalized&&!confirm('SUBSTITUIR COMPOSIÇÃO FINALIZADA DE '+monthLabel(p.month)+'?')){status('COMPOSIÇÃO ANTERIOR PRESERVADA.');return;}current=p;$('moDealer').value=old?.dealer||'';$('moName').textContent=file.name;saveRecord({position:p,dealer:$('moDealer').value,finalized:false});status('POSIÇÃO REGISTRADA NO HISTÓRICO · '+p.rows.length+' TÍTULOS CONFERIDOS.');}catch(err){status('NÃO FOI POSSÍVEL PROCESSAR: '+err.message,true);}finally{busy=false;e.target.value='';render();}});
+$('moPdf').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file||busy)return;busy=true;$('moDealer').disabled=true;render();status('ARQUIVO RECEBIDO.');try{const p=await read(file),old=history[p.month];if(old&&old.finalized&&!confirm('SUBSTITUIR COMPOSIÇÃO FINALIZADA DE '+monthLabel(p.month)+'?')){status('COMPOSIÇÃO ANTERIOR PRESERVADA.');return;}current=p;$('moDealer').value=old?.dealer||'';$('moName').textContent=file.name;saveRecord({position:p,dealer:$('moDealer').value,finalized:false});status('POSIÇÃO REGISTRADA NO HISTÓRICO · '+p.rows.length+' TÍTULOS CONFERIDOS.');}catch(err){status('NÃO FOI POSSÍVEL PROCESSAR: '+err.message,true);}finally{busy=false;$('moDealer').disabled=false;e.target.value='';render();}});
 $('moDealer').addEventListener('input',()=>{if(current){try{saveRecord({position:current,dealer:$('moDealer').value,finalized:false});}catch(e){status('ERRO AO SALVAR RASCUNHO: '+e.message,true);}}render();});
 $('moSave').onclick=()=>{if(difference()===null||busy)return;try{saveRecord({position:current,dealer:$('moDealer').value,finalized:true});status('COMPOSIÇÃO FINALIZADA.');render();}catch(e){status(e.message,true);}};
 render();
