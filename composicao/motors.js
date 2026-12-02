@@ -70,6 +70,32 @@ async function datesColumn(worker,source,grid){
  try{await worker.setParameters({tessedit_pageseg_mode:'6',tessedit_char_whitelist:''});const lines=(await worker.recognize(out)).data.text.trim().split(/\r?\n/).filter(x=>x.trim());return lines.length===cells.length?lines.map(normalizeStart):null;}finally{out.width=0;}
 }
 
+
+// Remove a marcação amarela pelo canal mais claro e normaliza a altura dos
+// caracteres, em vez de ampliar repetidamente a célula inteira (incluindo espaços).
+function normalizedCell(source,cell,height=48,threshold=null){
+ const src=source.getContext('2d').getImageData(cell.x,cell.y,cell.w,cell.h),w=src.width,h=src.height,d=src.data;
+ let left=w,right=-1,top=h,bottom=-1;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+ const i=(y*w+x)*4,v=Math.max(d[i],d[i+1],d[i+2]);
+ d[i]=d[i+1]=d[i+2]=threshold===null?v:v<threshold?0:255;d[i+3]=255;
+ if(v<155){left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);}
+ }
+ if(right<left||bottom<top)return null;
+ const sw=right-left+1,sh=bottom-top+1,scaled=Math.max(1,Math.round(sw*height/sh));
+ if(scaled>1800||sh<2)return null;
+ const base=document.createElement('canvas');base.width=w;base.height=h;base.getContext('2d').putImageData(src,0,0);
+ const out=document.createElement('canvas');out.width=scaled+60;out.height=height+44;
+ const ctx=out.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,out.width,out.height);
+ ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+ ctx.drawImage(base,left,top,sw,sh,30,22,scaled,height);base.width=0;return out;
+}
+async function readNormalized(worker,source,cell,{height=48,threshold=null,psm='7',whitelist=''}={}){
+ const c=normalizedCell(source,cell,height,threshold);if(!c)return '';
+ try{await worker.setParameters({tessedit_pageseg_mode:psm,tessedit_char_whitelist:whitelist});
+ return (await worker.recognize(c)).data.text.trim();}finally{c.width=0;}
+}
+
 function chooseStartDate(raws,ref){
  const valid=raws.map(normalizeStart).filter(d=>d&&dateKey(d)<=dateKey(ref.date));
  const unique=[...new Set(valid)];
@@ -82,16 +108,23 @@ function chooseStartDate(raws,ref){
  return {date:best.d,confirmed:best.n>=2&&(counts.length===1||best.n>counts[1].n)&&monthly.length<=1,candidates:unique};
 }
 async function readStartCell(worker,source,cell,bulk,ref){
- const readings=[bulk||''];
- for(const [psm,scale,threshold] of [['7',2,null],['7',3,175],['8',4,190]]){
- const c=makeStrip(source,[cell],scale,threshold);
- try{await worker.setParameters({tessedit_pageseg_mode:psm,tessedit_char_whitelist:'0123456789/'});readings.push((await worker.recognize(c)).data.text.trim());}
- finally{c.width=0;}
+ const readings=[];
+ for(const opt of [{height:48,psm:'7'},{height:56,psm:'7',threshold:175},{height:40,psm:'8'}]){
+ readings.push(await readNormalized(worker,source,cell,{...opt,whitelist:'0123456789/'}));
  }
+ // Prefer a date independently supported by the normalized original cell.
+ // A disagreement with the column montage is retained for the audit.
+ const direct=chooseStartDate(readings,ref);
+ if(direct.confirmed&&(!bulk||normalizeStart(bulk)===direct.date)){
  await worker.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:''});
- return chooseStartDate(readings,ref);
+ return direct;
+ }
+ const raw=await readStrip(worker,source,[cell],'7',2,null);
+ const result=chooseStartDate([...readings,raw,bulk||''],ref);
+ if(direct.confirmed&&result.date!==direct.date)result.confirmed=false;
+ if(direct.confirmed&&result.date===direct.date&&normalizeStart(bulk)&&normalizeStart(bulk)!==direct.date)result.confirmed=direct.candidates.length===1;
+ return result;
 }
-
 function monthlyCells(raw,expectedDate){
  const tokens=String(raw).trim().split(/\s+/);
  if(tokens.length!==4||normalizeStart(tokens[0])!==expectedDate)return null;
@@ -111,10 +144,11 @@ function reconcileTaxes(row,proof,iofCandidates){
 }
 async function confirmedCell(worker,source,cell){
  const vals=[];
- for(const [psm,scale,threshold] of [['7',2,null],['8',3,null],['7',4,190]]){
- const v=amount(await readStrip(worker,source,[cell],psm,scale,threshold));if(Number.isSafeInteger(v))vals.push(v);
- if(vals.length>=2&&vals[0]===vals[1])break;
+ for(const opt of [{height:48,psm:'7'},{height:56,psm:'7',threshold:175},{height:40,psm:'8'}]){
+ const v=amount(await readNormalized(worker,source,cell,{...opt,whitelist:'0123456789,.'}));if(Number.isSafeInteger(v))vals.push(v);
  }
+ // The old strip is independent evidence, not the sole decision.
+ const old=amount(await readStrip(worker,source,[cell],'7',2,null));if(Number.isSafeInteger(old))vals.push(old);
  const value=vals.find(v=>vals.filter(x=>x===v).length>=2);
  return {value:value??null,vals};
 }
@@ -139,12 +173,19 @@ async function monthRow(worker,source,cells,date,pageNumber,rowNumber){
  const id=(await readStrip(worker,source,[cells[0]],'7')).replace(/\s/g,'');if(/^\d{10,16}$/.test(id))row.id=id;
  row.partial=uncertain;row.otherUncertain=otherUncertain;
  // Gross and individual net are auxiliary evidence, never separate launch fields.
- const evidence=[];for(const index of [3,6,4,5])evidence.push(await confirmedCell(worker,source,cells[index]));const [gross,net,ir,iof]=evidence;
+ const evidence=[];for(const index of [2,3,6,4,5])evidence.push(await confirmedCell(worker,source,cells[index]));const [principal,gross,net,ir,iof]=evidence;
+ if(principal.value!==null){
+ if(row.principal!==null&&row.principal!==principal.value){row.partial=true;row.otherUncertain=true;}
+ else {row.principal=principal.value;}
+ }
+ if(iof.value!==null&&row.iof===null){row.iof=iof.value;row.partial=true;}
+ 
  if(ir.value!==null&&row.ir!==null&&ir.value!==row.ir){row.partial=true;row.otherUncertain=true;}
  if(row.ir===null&&ir.value!==null){row.ir=ir.value;row.otherUncertain=true;}
  const result=reconcileTaxes(row,{gross:gross.value,net:net.value,ir:ir.value},iofCandidates.concat(iof.vals));
  if(!result.taxCheck&&iof.value!==null&&iof.value!==result.iof){result.partial=true;result.iofNeedsConfirmation=true;result.iof=null;}
  if(!result.taxCheck)result.partial=true;
+ if(!Number.isSafeInteger(result.principal)||!Number.isSafeInteger(result.ir)||!Number.isSafeInteger(result.iof))result.partial=true;
  return result;
 }
 async function readFooter(worker,source,grid){
