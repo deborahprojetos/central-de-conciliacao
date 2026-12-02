@@ -34,6 +34,11 @@
 <p id="moMessage" class="cp-msg cp-importstatus" role="status" aria-live="polite">CARREGUE O PORTFÓLIO DO MÊS.</p>
 </section>
 <section id="moWork" hidden>
+<section id="moReview" class="cp-box" hidden>
+<h2>CONFERÊNCIA NECESSÁRIA · MOTORS</h2><p>CONFIRA OS VALORES DAS APLICAÇÕES INICIADAS NA COMPETÊNCIA E O VALOR LÍQUIDO DA LINHA TOTAL DO PDF.</p>
+<div class="cp-grid"><label>VALOR PRINCIPAL<input id="moReviewPrincipal" inputmode="decimal" placeholder="CONFIRA O VALOR"></label><label>IR<input id="moReviewIR" inputmode="decimal" placeholder="CONFIRA O VALOR"></label><label>IOF<input id="moReviewIOF" inputmode="decimal" placeholder="CONFIRA O VALOR"></label><label>VALOR LÍQUIDO TOTAL<input id="moReviewNet" inputmode="decimal" placeholder="CONFIRA O VALOR"></label></div>
+<label style="display:flex;align-items:center;gap:8px;margin-top:12px"><input type="checkbox" id="moReviewCheck" style="width:auto;margin:0"> CONFERI OS QUATRO VALORES COM O RELATÓRIO ORIGINAL.</label>
+</section>
 <section class="cp-box">
 <div class="cp-workhead"><div><h2 id="moPeriod"></h2><span id="moDate" class="cp-muted"></span></div></div>
 <section class="cp-pdf-totals"><h2>POSIÇÃO ATUALIZADA · TOTAL DO PDF</h2><div class="cp-total-item cp-total-final"><span>VALOR LÍQUIDO</span><strong id="moNet">—</strong></div></section>
@@ -110,5 +115,5 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 <script src="app.js?v=20261202-7"></script>
-<script src="motors.js?v=20261202-1"></script>
+<script src="motors.js?v=20261202-2"></script>
 </body></html>
