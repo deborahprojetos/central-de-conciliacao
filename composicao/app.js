@@ -136,7 +136,7 @@ let history={};try{history=JSON.parse(localStorage.getItem(KEY)||'{}');if(!histo
 let current=null,busy=false,priorCandidate=null;
 function status(s,error=false){$('message').textContent=s;$('message').dataset.error=String(error);}
 function write(next){localStorage.setItem(KEY,JSON.stringify(next));history=next;renderHistory();}
-function baseline(){if(!current)return null;const key=prevMonth(current.month);const p=history[key]?.position;return p&&p.cnpj===current.cnpj&&p.month===key&&Number.isSafeInteger(p.gross)&&(!p.review||p.reviewConfirmed)?p:null;}
+function baseline(){if(!current)return null;const key=prevMonth(current.month);const p=history[key]?.position;return p&&p.cnpj===current.cnpj&&p.month===key&&Number.isSafeInteger(p.gross)&&(!p.review||p.reviewConfirmed||p.priorTotalsConfirmed)?p:null;}
 const keyOf=r=>[r.date,r.due,r.principal].join('|');
 function movement(){
  if(!current)return {application:null,missing:[]};
@@ -190,14 +190,14 @@ function renderHistory(){
  for(const m of months){const rec=history[m],v=rec.values,tr=document.createElement('tr');
  const prior=history[prevMonth(m)]?.position;const changed=!!(v&&prior&&prior.gross!==v.initial);
  [namedMonth(m)+(changed?' (REVISAR SALDO INICIAL)':!v?' (SOMENTE POSIÇÃO)':''),fmt(v?.initial),fmt(v?.application),fmt(v?-v.redemption:null),fmt(v?-v.tax:null),fmt(v?.yieldValue),fmt(rec.position.gross)].forEach(x=>{const td=document.createElement('td');td.textContent=x;tr.append(td);});
- const td=document.createElement('td'),b=document.createElement('button');b.textContent='ABRIR';b.disabled=busy;b.addEventListener('click',()=>{if(busy)return;priorCandidate=null;current=rec.position;setupReview(current);$('manualInitial').value=v?fmt(v.initial):'';$('redemption').value=v?fmt(v.redemption):'';$('tax').value=v?fmt(v.tax):'0,00';$('currentName').textContent=current.file||'';status(changed?'SALDO ANTERIOR ALTERADO. REVISE E SALVE NOVAMENTE.':v?'COMPOSIÇÃO CARREGADA.':'POSIÇÃO CARREGADA. COMPLETE A COMPOSIÇÃO SE NECESSÁRIO.');render();});td.append(b);tr.append(td);body.append(tr);
+ const td=document.createElement('td'),b=document.createElement('button');b.textContent='ABRIR';b.disabled=busy;b.addEventListener('click',()=>{if(busy)return;priorCandidate=null;current=structuredClone(rec.position);setupReview(current);$('manualInitial').value=v?fmt(v.initial):'';$('redemption').value=v?fmt(v.redemption):'';$('tax').value=v?fmt(v.tax):'0,00';$('currentName').textContent=current.file||'';status(changed?'SALDO ANTERIOR ALTERADO. REVISE E SALVE NOVAMENTE.':v?'COMPOSIÇÃO CARREGADA.':'POSIÇÃO CARREGADA. COMPLETE A COMPOSIÇÃO SE NECESSÁRIO.');render();});td.append(b);tr.append(td);body.append(tr);
  }
 }
 async function importFile(input){
  const file=input.files?.[0];if(!file||busy)return;busy=true;priorCandidate=null;$('currentPdf').disabled=true;if($('importButton'))$('importButton').disabled=true;status('ARQUIVO RECEBIDO. INICIANDO LEITURA...');render();
  try{
  const p=await readPDF(file,s=>status(s));
- current=p;setupReview(p);
+ current=p;if($('priorStatus'))$('priorStatus').textContent='';setupReview(p);
  const saved=history[p.month];if(saved&&saved.position.cnpj!==p.cnpj)throw Error('CNPJ DIFERENTE DA POSIÇÃO SALVA.');const same=saved&&JSON.stringify(saved.position.rows)===JSON.stringify(p.rows);
  $('currentName').textContent=p.file;$('manualInitial').value=same&&saved.values?fmt(saved.values.initial):'';$('redemption').value=same&&saved.values?fmt(saved.values.redemption):'';$('tax').value=same&&saved.values?fmt(saved.values.tax):'0,00';
  status(p.review?'LEITURA PARCIAL: CONFIRA OS TRÊS CAMPOS DESTACADOS COM O PDF ANTES DE CALCULAR.':same?'COMPETÊNCIA JÁ IMPORTADA. DADOS REUTILIZADOS SEM DUPLICAR.':'PDF PROCESSADO: '+p.rows.length+' TÍTULOS. CONFIRA OS VALORES.');
@@ -206,7 +206,8 @@ async function importFile(input){
 }
 
 function storePrior(p){
- if(!current||p.month!==prevMonth(current.month)||p.cnpj!==current.cnpj)throw Error('O PDF DEVE SER DA MESMA EMPRESA E DO MÊS IMEDIATAMENTE ANTERIOR: '+namedMonth(prevMonth(current.month))+'.');
+ if(!current)throw Error('IMPORTE PRIMEIRO A POSIÇÃO DO MÊS.');
+ if(p.month!==prevMonth(current.month)||p.cnpj!==current.cnpj)throw Error('O PDF DEVE SER DA MESMA EMPRESA E DO MÊS IMEDIATAMENTE ANTERIOR: '+namedMonth(prevMonth(current.month))+'.');
  if(![p.tax,p.net,p.gross].every(n=>Number.isSafeInteger(n)&&n>=0)||p.gross!==p.tax+p.net)throw Error('TOTAIS DO PDF ANTERIOR NÃO CONFIRMADOS.');
  const existing=history[p.month];
  if(existing?.values)throw Error('JÁ EXISTE UMA COMPOSIÇÃO SALVA NESTE MÊS. NÃO SERÁ SUBSTITUÍDA.');
@@ -240,7 +241,7 @@ if($('importButton')){
  if(!priorCandidate||busy)return;
  const tax=cents($('priorTax').value),net=cents($('priorNet').value);
  if([tax,net].some(n=>!Number.isSafeInteger(n)||n<0)){$('priorStatus').textContent='CONFIRA OS DOIS TOTAIS ANTES DE CONTINUAR.';return;}
- try{storePrior({...priorCandidate,tax,net,gross:tax+net,reviewConfirmed:true,positionOnly:true});}catch(e){$('priorStatus').textContent=e.message;}
+ try{storePrior({...priorCandidate,tax,net,gross:tax+net,reviewConfirmed:false,priorTotalsConfirmed:true,positionOnly:true});}catch(e){$('priorStatus').textContent=e.message;}
  });
 }
 
