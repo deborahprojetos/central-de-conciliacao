@@ -480,7 +480,7 @@
     aside.setAttribute('aria-label', 'Menu da Central Financeira');
 
     var html = '';
-    html += '<div class="cf-brand"><a href="' + BASE + 'difal/" class="cf-brand-link"><span class="cf-mark">CF</span><span class="cf-brand-text"><strong>Central Financeira</strong></span></a>';
+    html += '<div class="cf-brand"><a href="' + BASE + 'difal/" class="cf-brand-link"><span class="cf-mark"><img src="' + BASE + 'favicon-df.svg" alt="" aria-hidden="true" width="28" height="28" style="display:block;width:76%;height:76%;object-fit:contain"></span><span class="cf-brand-text"><strong>Central Financeira</strong></span></a>';
     html += '<button type="button" class="cf-collapse" aria-label="Recolher menu" title="Recolher menu">' + icon('recolher') + '</button></div>';
     html += '<nav class="cf-nav">';
 
@@ -500,7 +500,7 @@
 
     var mobileBar = document.createElement('div');
     mobileBar.className = 'cf-mobilebar';
-    mobileBar.innerHTML = '<button type="button" class="cf-burger" aria-controls="cf-sidebar" aria-expanded="false" aria-label="Abrir menu">' + icon('menu') + '</button><a href="' + BASE + 'difal/" class="cf-mobile-title"><span class="cf-mark">CF</span>Central Financeira</a>' +
+    mobileBar.innerHTML = '<button type="button" class="cf-burger" aria-controls="cf-sidebar" aria-expanded="false" aria-label="Abrir menu">' + icon('menu') + '</button><a href="' + BASE + 'difal/" class="cf-mobile-title"><span class="cf-mark"><img src="' + BASE + 'favicon-df.svg" alt="" aria-hidden="true" width="28" height="28" style="display:block;width:76%;height:76%;object-fit:contain"></span>Central Financeira</a>' +
 ''; 
 
     var scrim = document.createElement('div');
