@@ -145,36 +145,45 @@
 <script>
 (function () {
   'use strict';
-  var main = document.querySelector('.ex-main');
-  if (!main) return;
-  function upper(text) { return text.toLocaleUpperCase('pt-BR'); }
-  // Opções nativas: normaliza somente o rótulo, nunca o valor usado pelos filtros.
-  function normalizeOption(option) {
-    if (!option || option.tagName !== 'OPTION' || !option.closest('select')) return;
-    var label = option.label;
-    var next = upper(label);
-    if (next !== label) option.label = next;
-  }
-  function normalizeOptions(root) {
-    if (root.nodeType !== 1) return;
-    normalizeOption(root);
-    root.querySelectorAll('select option').forEach(normalizeOption);
-  }
-  normalizeOptions(main);
-  new MutationObserver(function (records) {
-    records.forEach(function (record) {
-      record.addedNodes.forEach(normalizeOptions);
-      var parent = record.target.nodeType === 1 ? record.target : record.target.parentElement;
-      if (parent) normalizeOption(parent.closest('option'));
-    });
-  }).observe(main, { childList: true, subtree: true, characterData: true });
-
-  // A seleção e cópia também usam caixa alta, sem alterar o registro do banco.
   var scope = '.ex-top, .ex-main, .ex-pop';
+  function upper(text) { return String(text).toLocaleUpperCase('pt-BR'); }
+  function elementOf(node) { return node && (node.nodeType === 1 ? node : node.parentElement); }
   function inScope(node) {
-    var el = node && (node.nodeType === 1 ? node : node.parentElement);
+    var el = elementOf(node);
     return !!(el && el.closest(scope));
   }
+  // Converte o próprio texto do DOM, e não só a aparência via CSS.
+  // Mantém os valores originais de opções para não quebrar filtros e status.
+  function normalizeText(node) {
+    var el = elementOf(node);
+    if (!el || !inScope(el) || el.closest('script, style, svg, datalist, textarea, [contenteditable]')) return;
+    var option = el.closest('option');
+    if (option && !option.hasAttribute('value')) option.value = option.value;
+    if (option && option.hasAttribute('label')) {
+      var label = upper(option.label);
+      if (label !== option.label) option.label = label;
+    }
+    var next = upper(node.nodeValue);
+    if (next !== node.nodeValue) node.nodeValue = next;
+  }
+  function normalize(root) {
+    if (root.nodeType === 3) { normalizeText(root); return; }
+    if (root.nodeType !== 1) return;
+    if (!inScope(root) && !root.querySelector(scope)) return;
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    var node;
+    while ((node = walker.nextNode())) normalizeText(node);
+  }
+  document.querySelectorAll(scope).forEach(normalize);
+  // Abrange também lançamentos renderizados depois da importação e filtros flutuantes.
+  new MutationObserver(function (records) {
+    records.forEach(function (record) {
+      if (record.type === 'characterData') normalizeText(record.target);
+      else record.addedNodes.forEach(normalize);
+    });
+  }).observe(document.body, { childList: true, subtree: true, characterData: true });
+
+  // Garante caixa alta também ao copiar campos editáveis ou seleções parciais.
   document.addEventListener('copy', function (event) {
     if (!event.clipboardData) return;
     var active = document.activeElement;
@@ -188,9 +197,12 @@
       selected = selection.toString();
     }
     if (!selected) return;
-    event.clipboardData.setData('text/plain', upper(selected));
+    var next = upper(selected);
+    // Se o texto já está em caixa alta, deixa o navegador preservar a formatação nativa.
+    if (selected === next) return;
+    event.clipboardData.setData('text/plain', next);
     event.preventDefault();
-  });
+  }, true);
 })();
 </script>
 </body>
