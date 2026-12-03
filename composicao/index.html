@@ -5,7 +5,7 @@
 <title>COMPOSIÇÃO · Central Financeira</title>
 <link rel="icon" href="../favicon-df.svg">
 <link rel="stylesheet" href="../ui-premium.css?v=wide-20261127">
-<link rel="stylesheet" href="../shell.css?v=2.9-light-20261203">
+<link rel="stylesheet" href="../shell.css?v=2.9-header-20261203">
 <script src="../shell.js?v=2.9-logo-20261203"></script>
 <style>
 .comp{width:100%;max-width:none;margin:0;padding:10px 12px!important;box-sizing:border-box;color:#17233b;font:13px/1.45 Inter,system-ui,sans-serif;text-transform:uppercase}
@@ -26,8 +26,9 @@
 </style>
 </head>
 <body>
+<header class="cf-page-header"><h1>Composição</h1></header>
 <main class="comp" data-company-filter>
-<div class="cp-top"><h1>COMPOSIÇÃO</h1><div class="cp-tabs" aria-label="EMPRESA"><button id="france" aria-pressed="true">FRANCE</button><button id="motors" aria-pressed="false">MOTORS</button></div></div>
+<div class="cp-top"><div class="cp-tabs" aria-label="EMPRESA"><button id="france" aria-pressed="true">FRANCE</button><button id="motors" aria-pressed="false">MOTORS</button></div></div>
 <section id="motorsPanel" hidden>
 <section class="cp-box">
 <div class="cp-toolbar"><h2>HYUNDAI FINANCIAMENTOS · LETRA DE CÂMBIO</h2><div class="cp-drop"><input id="moPdf" type="file" accept=".pdf,application/pdf" hidden><button id="moImport" type="button" class="cp-primary">IMPORTAR PDF</button><span id="moName" class="cp-muted"></span></div></div>
