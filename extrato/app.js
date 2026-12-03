@@ -29,6 +29,7 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
+  function escUpper(v) { return esc(String(v == null ? '' : v).toLocaleUpperCase('pt-BR')); }
   function loadFor(co) {
     var empty = { months: {}, lastMonth: '', prefs: {}, ui: {} };
     if (!co) return empty;
@@ -500,7 +501,7 @@
     Object.keys(mo.marks).forEach(function (k) { if (mo.marks[k].resp) resp[mo.marks[k].resp] = 1; });
     Object.keys(state.months).forEach(function (m) { var mk = state.months[m].marks || {}; Object.keys(mk).forEach(function (k) { if (mk[k].resp) resp[mk[k].resp] = 1; }); });
     var names = Object.keys(resp).sort(function (a, b) { return a.localeCompare(b, 'pt-BR'); });
-    $('respList').innerHTML = names.map(function (n) { return '<option value="' + esc(n) + '"></option>'; }).join('');
+    $('respList').innerHTML = names.map(function (n) { return '<option value="' + escUpper(n) + '"></option>'; }).join('');
   }
 
   function render() {
@@ -583,14 +584,14 @@
       return '<tr data-id="' + r.id + '" class="' + cls + (mk.ok ? ' is-ok' : '') + (r.saldo ? ' is-saldo' : '') + '">' + defs.map(function (d) {
         if (d.key === 'chk') return '<td class="chk"><button type="button" class="ex-chk" aria-pressed="' + (!!mk.ok) + '" aria-label="Conferido" title="Clique para marcar como conferido (Shift + clique marca várias linhas)">✓</button></td>';
         if (d.key === 'date') return '<td class="date">' + esc(r.day) + '</td>';
-        if (d.key === 'src') return '<td class="src">' + esc(srcLabelOf(mo, r)) + '</td>';
-        if (d.key === 'hist') return '<td class="desc">' + esc(r.hist || r.desc) + (r.party ? '' : (r.extra ? '<small>' + esc(r.extra) + '</small>' : '')) + '</td>';
-        if (d.key === 'party') return '<td class="party">' + esc(r.party || '') + (r.party && r.extra ? '<small>' + esc(r.extra) + '</small>' : '') + '</td>';
-        if (d.key === 'desc') return '<td class="desc">' + esc(r.desc) + (r.extra ? '<small>' + esc(r.extra) + '</small>' : '') + '</td>';
+        if (d.key === 'src') return '<td class="src">' + escUpper(srcLabelOf(mo, r)) + '</td>';
+        if (d.key === 'hist') return '<td class="desc">' + escUpper(r.hist || r.desc) + (r.party ? '' : (r.extra ? '<small>' + escUpper(r.extra) + '</small>' : '')) + '</td>';
+        if (d.key === 'party') return '<td class="party">' + escUpper(r.party || '') + (r.party && r.extra ? '<small>' + escUpper(r.extra) + '</small>' : '') + '</td>';
+        if (d.key === 'desc') return '<td class="desc">' + escUpper(r.desc) + (r.extra ? '<small>' + escUpper(r.extra) + '</small>' : '') + '</td>';
         if (d.kind === 'num') { var v = r.values[d.col]; return '<td class="num' + (v < 0 ? ' is-neg' : '') + '">' + (typeof v === 'number' ? brl.format(v) : '') + '</td>'; }
         if (d.key === 'status') return '<td><select class="ex-status" aria-label="Status"><option value="">—</option>' + STATUSES.map(function (st) {
-          return '<option' + (mk.status === st ? ' selected' : '') + '>' + st + '</option>'; }).join('') + '</select></td>';
-        return '<td><input class="ex-resp" type="text" list="respList" maxlength="60" value="' + esc(mk.resp || '') + '" aria-label="Responsável"></td>';
+          return '<option value="' + esc(st) + '"' + (mk.status === st ? ' selected' : '') + '>' + escUpper(st) + '</option>'; }).join('') + '</select></td>';
+        return '<td><input class="ex-resp" type="text" list="respList" maxlength="60" value="' + escUpper(mk.resp || '') + '" aria-label="Responsável"></td>';
       }).join('') + '</tr>';
     }).join('');
     $('emptyRows').hidden = rows.length > 0;
