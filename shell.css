@@ -191,11 +191,11 @@ textarea.cf-co-input { resize: vertical; min-height: 64px; }
 /* Cabeçalho único dos módulos da Central Financeira. */
 html.cf-shell body > header.cf-page-header {
   display: flex !important; align-items: center !important; justify-content: space-between !important;
-  flex-wrap: nowrap !important; gap: 12px !important; min-height: 64px !important; height: auto !important;
+  flex-wrap: nowrap !important; gap: 12px !important; min-height: 52px !important; height: auto !important;
   width: 100% !important; max-width: none !important; margin: 0 !important; padding: 12px 16px !important;
-  color: var(--cp-navy, #111d3b) !important; background: #fff !important; border: 0 !important;
-  border-bottom: 1px solid var(--cp-line, #e1e7f0) !important; box-shadow: none !important;
-  position: sticky; top: 0; z-index: 30;
+  color: var(--cp-navy, #111d3b) !important; background: transparent !important; border: 0 !important;
+  border-bottom: 0 !important; border-radius: 0 !important; box-shadow: none !important;
+  position: static !important; top: auto; z-index: auto;
 }
 html.cf-shell .cf-page-header > h1 {
   flex: 1 1 auto; min-width: 0; margin: 0 !important; padding: 0 !important;
@@ -206,13 +206,13 @@ html.cf-shell .cf-page-header > h1 {
 }
 .cf-page-header > .cf-header-actions { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
 .cf-page-header > .cf-header-actions:empty { display: none; }
-html.cf-shell body > header.cf-page-header + main { margin-top: 0 !important; padding-top: 18px !important; }
+html.cf-shell body > header.cf-page-header + main { margin-top: 0 !important; padding-top: 8px !important; }
 .comp > .cp-top { justify-content: flex-start; }
 @media (max-width: 960px) {
   html.cf-shell body > header.cf-page-header { position: static !important; }
 }
 @media (max-width: 640px) {
-  html.cf-shell body > header.cf-page-header { min-height: 56px !important; padding: 10px 12px !important; gap: 8px !important; flex-wrap: wrap !important; }
+  html.cf-shell body > header.cf-page-header { min-height: 48px !important; padding: 10px 12px !important; gap: 8px !important; flex-wrap: wrap !important; }
   html.cf-shell .cf-page-header > h1 { font-size: 18px !important; }
-  html.cf-shell body > header.cf-page-header + main { padding-top: 12px !important; }
+  html.cf-shell body > header.cf-page-header + main { padding-top: 8px !important; }
 }
