@@ -31,7 +31,8 @@ html.cf-shell .topbar, html.cf-shell body > header { padding-left: 16px !importa
 
 .cf-brand { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 4px 14px; border-bottom: 1px solid var(--cf-navy-line); margin-bottom: 8px; }
 .cf-brand-link { display: flex; align-items: center; gap: 11px; min-width: 0; color: #fff; text-decoration: none; }
-.cf-mark { width: 36px; height: 36px; flex: 0 0 36px; display: grid; place-items: center; border-radius: 10px; color: var(--cf-navy); background: #fff; font-size: 12px; font-weight: 850; letter-spacing: .02em; }
+.cf-mark { width: 36px; height: 36px; flex: 0 0 36px; display: grid; place-items: center; border-radius: 0; color: #fff; background: transparent; font-size: 12px; font-weight: 850; letter-spacing: .02em; }
+.cf-mark img { filter: brightness(0) invert(1); }
 .cf-brand-text { display: flex; flex-direction: column; min-width: 0; white-space: nowrap; }
 .cf-brand-text strong { font-size: 14px; letter-spacing: -.01em; }
 .cf-brand-text small { margin-top: 2px; color: var(--cf-side-muted); font-size: 11.5px; }
