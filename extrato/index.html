@@ -18,12 +18,16 @@
 }
 :is(.ex-main, .ex-pop) input::placeholder { text-transform: uppercase; }
 
+/* Controles legados mantidos no DOM para os scripts, sem ocupar espaço na tela. */
+#monthlyOpen, #manualImportCard, #sumOptions { display: none !important; }
+
 /* Distribui os cards pela largura disponível, inclusive na última linha. */
 #sumTotals {
   display: flex;
   flex-wrap: wrap;
   align-items: stretch;
   width: 100%;
+  margin-top: 0;
 }
 #sumTotals > .ex-total {
   flex: 1 1 210px;
@@ -63,7 +67,7 @@
     </div>
   </section>
 
-  <section class="ex-card">
+  <section class="ex-card" id="manualImportCard" hidden>
     <div class="ex-import">
       <label class="ex-drop">
         <input id="pdfFile" type="file" accept=".pdf,.xlsx,.xlsm,.xls,.csv" hidden>
@@ -90,15 +94,15 @@
         <button type="button" id="cancelImport" class="ex-btn">Cancelar</button>
       </div>
     </div>
-    <div id="importMsg" class="ex-msg" role="status" hidden></div>
   </section>
+  <div id="importMsg" class="ex-msg" role="status" hidden></div>
 
   <section id="workArea" hidden>
     <div class="ex-card">
       <div class="ex-card-head">
         <h2>Somar</h2>
       </div>
-      <div id="sumOptions" class="ex-chips" role="group" aria-label="Campos para somar"></div>
+      <div id="sumOptions" class="ex-chips" role="group" aria-label="Campos para somar" hidden></div>
       <div id="sumTotals" class="ex-totals"></div>
     </div>
 
