@@ -149,6 +149,63 @@
     } : null);
   }
 
+  function restrictBradescoDay(parsed, day) {
+    const matches = row => row.dd + '/' + row.mm === day;
+    const isTotal = row => row.saldo && /^\s*total\b/i.test(row.desc || '');
+    const rows = parsed.rows.filter(row => !isTotal(row));
+    const selected = rows.filter(matches);
+    const dates = [...new Set(selected.map(row => row.date))];
+    if (!selected.length || dates.length !== 1 || !/^\d{2}\/\d{2}\/\d{4}$/.test(dates[0])) {
+      throw new Error('Data de trabalho ' + day + ' não localizada com segurança no extrato Bradesco.');
+    }
+    const date = dates[0];
+    const saldoCol = parsed.columns.find(column => column.saldo);
+    if (!saldoCol) throw new Error('Coluna de saldo do Bradesco não reconhecida.');
+    const value = row => row && Number.isFinite(row.values[saldoCol.id]) ? row.values[saldoCol.id] : null;
+    const movements = selected.filter(row => !row.saldo);
+    const first = movements[0];
+    const last = movements[movements.length - 1];
+    const startIndex = rows.indexOf(first || selected[0]);
+    const dateKey = d => /^\d{2}\/\d{2}\/\d{4}$/.test(d || '') ? d.split('/').reverse().join('-') : '';
+    const prior = rows.slice(0, startIndex).reverse().find(row => value(row) !== null &&
+      (dateKey(row.date) && dateKey(row.date) < dateKey(date) ||
+        row.date === date && row.saldo && row.saldoAt === 'start'));
+    let opening = value(prior);
+    let closing = value(last);
+    let warning = '';
+    const movementValue = row => parsed.columns.reduce((sum, column) =>
+      sum + (!column.saldo && Number.isFinite(row.values[column.id]) ? row.values[column.id] : 0), 0);
+    const round = n => Math.round(n * 100) / 100;
+    if (!movements.length) {
+      const reference = selected.slice().reverse().find(row => row.saldo && value(row) !== null);
+      closing = value(reference);
+      if (opening === null && closing !== null) {
+        opening = closing;
+        warning = 'Sem movimentações reconhecidas; saldo único, confira o original.';
+      }
+    } else {
+      if (opening === null && value(first) !== null) {
+        opening = round(value(first) - movementValue(first));
+        warning = 'Saldo inicial calculado a partir da primeira movimentação; confira o original.';
+      }
+      if (closing === null) {
+        const reference = selected.slice().reverse().find(row => row.saldo && row.saldoAt === 'end' &&
+          rows.indexOf(row) > rows.indexOf(last) && value(row) !== null);
+        closing = value(reference);
+      }
+    }
+    if (opening === null || closing === null) throw new Error('Não foi possível determinar os saldos de ' + date + ' no Bradesco.');
+    const [dd, mm, yyyy] = date.split('/');
+    const reference = (at, amount) => ({
+      id: 'bradesco-dia-' + date + '-' + at, dd, mm, yyyy, date,
+      desc: at === 'start' ? 'SALDO INICIAL' : 'SALDO FINAL',
+      hist: at === 'start' ? 'SALDO INICIAL' : 'SALDO FINAL', party: '', extra: '', origin: '', taxId: '',
+      saldo: true, saldoAt: at, values: { [saldoCol.id]: amount }
+    });
+    return { ...parsed, period: yyyy + '-' + mm,
+      rows: [reference('start', opening), ...movements, reference('end', closing)], dayWarning: warning };
+  }
+
   async function read(entry) {
     try {
       entry.original = await entry.handle.getFile();
@@ -158,11 +215,13 @@
       const cached = cache.get(entry.path) || await stored(key);
       const bankId = Shell.slug(entry.bank);
       const parserVersion = /^(?:bb|bancodobrasil)$/.test(bankId) ? 3
-        : bankId.startsWith('sicoob') ? 4 : /^(?:banco)?bradesco$/.test(bankId) ? 5
+        : bankId.startsWith('sicoob') ? 4 : /^(?:banco)?bradesco$/.test(bankId) ? 6
           : /^(?:banco)?santander/.test(bankId) ? 9 : 2;
       entry.reused = cached?.version === parserVersion && cached.signature === signature && Boolean(cached.parsed);
       entry.parsed = entry.reused ? cached.parsed : await App.readAny(entry.original, bankId);
+      if (!entry.reused && /^(?:banco)?bradesco$/.test(bankId)) entry.parsed = restrictBradescoDay(entry.parsed, entry.day);
       if (!entry.parsed.rows.length) throw new Error('Nenhum lançamento ou saldo reconhecido.');
+      if (entry.parsed.dayWarning) entry.warning = entry.parsed.dayWarning;
       entry.version = parserVersion;
       if (!entry.reused) {
         entry.unsaved = !await stored(key, { version: parserVersion, signature, parsed: entry.parsed });
@@ -172,7 +231,7 @@
       const normalize = value => (value || '').replace(/\D/g, '').replace(/^0+(?=\d)/, '');
       const hint = normalize(entry.accountHint);
       if (hint && number && hint !== normalize(number) && hint !== normalize(base)) {
-        entry.warning = 'Conta no cabeçalho: ' + entry.parsed.account + '. Confira com o nome do arquivo.';
+        entry.warning = [entry.warning, 'Conta no cabeçalho: ' + entry.parsed.account + '. Confira com o nome do arquivo.'].filter(Boolean).join(' · ');
       }
     } catch (error) {
       entry.error = error.message || 'Não foi possível ler o PDF.';
