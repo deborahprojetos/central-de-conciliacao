@@ -10,52 +10,44 @@
   <link rel="stylesheet" href="styles.css?v=20261208-status" />
 <link rel="stylesheet" href="../ui-premium.css?v=wide-20261127">
 <link rel="stylesheet" href="../shell.css?v=2.9-header-flat-20261203">
-<script src="../shell.js?v=2.9-cobranca-pdf-20261208"></script>
+<script src="../shell.js?v=2.9-cobranca-compacta-20261208"></script>
+<style>
+  .cobranca-inputs { gap: 14px; align-items: stretch; }
+  .cobranca-inputs .input-card { padding: 16px 18px; min-height: 0; min-width: 0; }
+  .cobranca-inputs .step { margin-bottom: 12px; align-items: center; }
+  .cobranca-inputs .step h3 { font-size: 16px; }
+  .cobranca-upload { position: relative; height: 126px; cursor: pointer; gap: 7px; color: var(--navy); padding: 12px; }
+  .cobranca-upload:focus-within { outline: 3px solid rgba(49,87,200,.18); outline-offset: 2px; }
+  .cobranca-file-input { position: absolute; width: 1px !important; height: 1px !important; padding: 0 !important; margin: 0 !important; opacity: 0; overflow: hidden; }
+  .cobranca-inputs #dealerText { display: block; min-height: 126px; height: 126px; background: transparent !important; font: inherit; font-size: 13px; }
+  .cobranca-inputs .status-line { min-height: 0; margin-top: 8px; overflow-wrap: anywhere; }
+  .cobranca-inputs .status-line:empty { display: none; }
+  .cobranca-inputs .status-error { color: var(--red) !important; }
+  .cobranca-inputs .status-ok { color: var(--green) !important; }
+  .cobranca-inputs + .action-row { margin-top: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+</style>
 </head>
 <body>
   <header class="cf-page-header"><h1>Conciliação Cobrança</h1><div class="cf-header-actions"><button id="clearBtn" class="btn btn-secondary" type="button">Limpar dados</button></div></header>
 
   <main class="container" data-company-filter>
 
-    <section class="input-grid">
+    <section class="input-grid cobranca-inputs">
       <article class="card input-card">
         <div class="step"><span>1</span><div><h3>Relatório de cobrança do Itaú</h3></div></div>
-        <label class="btn btn-secondary">
-          Selecionar PDF do Itaú
-          <input id="itauFile" type="file" accept=".pdf,application/pdf" hidden />
+        <label class="drop-zone cobranca-upload" for="itauFile">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 17V10m-3 3 3-3 3 3"/></svg>
+          <strong>Selecionar ou arrastar PDF do Itaú</strong>
+          <span>Boletos baixados e liquidados · PDF</span>
+          <input id="itauFile" class="cobranca-file-input" type="file" accept=".pdf,application/pdf" aria-label="Selecionar PDF do Itaú" />
         </label>
-        <p class="status-line muted">Boletos baixados e liquidados (PDF original do Itaú).</p>
-        <div id="fileStatus" class="status-line muted">Nenhum arquivo carregado.</div>
-
-        <div class="paste-box">
-          <strong>Ou cole aqui os pagamentos do Itaú</strong>
-          <textarea id="itauText" spellcheck="false" placeholder="Cole aqui os pagamentos do Itaú..."></textarea>
-          <div id="itauPasteStatus" class="status-line muted">Aguardando dados do Itaú.</div>
-        </div>
-
-
-        <div id="companionBox" class="companion hidden">
-          <strong>O Itaú gerou uma pasta auxiliar.</strong>
-          <div class="companion-actions">
-            <label class="btn btn-secondary">
-              Selecionar arquivo auxiliar
-              <input id="companionFile" type="file" accept=".htm,.html" multiple hidden />
-            </label>
-            <label class="btn btn-secondary">
-              Selecionar pasta auxiliar
-              <input id="companionFolder" type="file" webkitdirectory directory multiple hidden />
-            </label>
-          </div>
-        </div>
+        <div id="fileStatus" class="status-line muted" role="status" aria-live="polite"></div>
       </article>
 
       <article class="card input-card">
         <div class="step"><span>2</span><div><h3>Movimentos do Dealer</h3></div></div>
-        <label class="btn btn-secondary" style="display:inline-flex;margin-top:10px">Selecionar Excel do Dealer
-          <input id="dealerFile" type="file" accept=".xlsx,.xls" hidden />
-        </label>
-        <textarea id="dealerText" spellcheck="false" placeholder="Ou cole aqui os movimentos do Dealer..."></textarea>
-        <div id="dealerStatus" class="status-line muted">Aguardando Excel ou dados do Dealer.</div>
+        <textarea id="dealerText" spellcheck="false" aria-label="Relação de movimentos do Dealer" placeholder="Cole aqui a relação de movimentos do Dealer (Ctrl + V)."></textarea>
+        <div id="dealerStatus" class="status-line muted" role="status" aria-live="polite"></div>
       </article>
     </section>
 
@@ -127,7 +119,7 @@
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
   <script src="worker-config.js"></script>
   <script src="core.js?v=20261208-status"></script>
-  <script src="app.js?v=48.6-status-20261208"></script>
+  <script src="app.js?v=48.7-compacta-20261208"></script>
 
 
 
