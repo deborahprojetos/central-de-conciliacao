@@ -350,10 +350,21 @@
     const results = [];
 
     for (const bank of itauRows) {
+      const bankStatus = bank.bankStatus || bank.status || '';
+      if (normalizeText(bankStatus) === 'baixado') {
+        results.push({
+          ...bank, bankStatus: 'Baixado', bankTitleValue: bank.value, value: null,
+          totalReceivedItau: null, dealerGroupId: '', dealerValue: null, dealerPrincipal: null,
+          dealerAdjusted: null, difference: null, finalDifference: null, receipt: 0,
+          interest: 0, discount: 0, status: 'bankLowered',
+          reason: 'Baixado no Itaú — sem recebimento no Dealer esperado', dateFallback: false, dateRelation: ''
+        });
+        continue;
+      }
       const { group, dateFallback, dateRelation } = chooseDealerGroup(bank, dealerGroups);
       if (!group) {
         results.push({
-          ...bank, dealerGroupId: '', dealerValue: null, dealerAdjusted: null, difference: bank.value, finalDifference: bank.value,
+          ...bank, bankStatus, bankTitleValue: bank.value, dealerGroupId: '', dealerValue: null, dealerAdjusted: null, difference: bank.value, finalDifference: bank.value,
           receipt: 0, interest: 0, discount: 0,
           status: 'missing', reason: 'Não localizado no Dealer', dateFallback: false, dateRelation: 'missing'
         });
@@ -384,7 +395,7 @@
       else if (dateFallback) reason += ' · confira a data';
 
       results.push({
-        ...bank,
+        ...bank, bankStatus, bankTitleValue: bank.value,
         dealerGroupId: group.id,
         dealerValue: group.receipt,
         dealerPrincipal: group.receipt,
