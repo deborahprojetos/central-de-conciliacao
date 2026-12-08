@@ -2,21 +2,18 @@
   'use strict';
   const C = window.ReconcilerCore;
   const state = {
-    files: [],
     itauRows: [],
     reconciliation: null,
     view: 'exceptions',
     search: '',
     primaryFile: null,
-    paymentMode: false,
     pdfReport: null
   };
 
   const $ = (id) => document.getElementById(id);
   const els = {
-    itauFile: $('itauFile'), itauText: $('itauText'), itauPasteStatus: $('itauPasteStatus'), companionFile: $('companionFile'), companionFolder: $('companionFolder'),
-    dropZone: $('dropZone'), fileStatus: $('fileStatus'), companionBox: $('companionBox'),
-    dealerText: $('dealerText'), dealerFile: $('dealerFile'), dealerStatus: $('dealerStatus'), analyzeBtn: $('analyzeBtn'),
+    itauFile: $('itauFile'), fileStatus: $('fileStatus'),
+    dealerText: $('dealerText'), dealerStatus: $('dealerStatus'), analyzeBtn: $('analyzeBtn'),
     clearBtn: $('clearBtn'), mainMessage: $('mainMessage'), results: $('results'), resultBody: $('resultBody'),
     emptyState: $('emptyState'), rowCount: $('rowCount'), searchInput: $('searchInput'), copyBtn: $('copyBtn'), exportBtn: $('exportBtn')
   };
@@ -72,17 +69,6 @@
       try { await loadScript(src); if (window.Tesseract) return; } catch (_) {}
     }
     throw new Error('O PDF é uma imagem e o módulo OCR não carregou. Verifique a conexão com a internet e tente novamente.');
-  }
-
-  function mergeFiles(newFiles) {
-    const map = new Map(state.files.map(f => [(f.webkitRelativePath || f.name).toLowerCase(), f]));
-    for (const f of Array.from(newFiles || [])) map.set((f.webkitRelativePath || f.name).toLowerCase(), f);
-    state.files = Array.from(map.values());
-  }
-
-  function findPrimaryFile() {
-    if (state.primaryFile) return state.primaryFile;
-    return state.files.find(f => /\.(pdf|xlsx|xls)$/i.test(f.name)) || state.files.find(f => /\.(htm|html)$/i.test(f.name));
   }
 
   function normalizePdfText(value) {
@@ -511,221 +497,59 @@
     const all = Array.from(unique.values());
     const liquidated = all.filter(r => r.status.toLowerCase() === 'liquidado');
     const lowered = all.filter(r => r.status.toLowerCase() === 'baixado');
+    if (state.primaryFile !== file) throw new Error('A seleção do PDF foi alterada.');
     state.pdfReport = { beneficiary, cnpj, loweredCount: lowered.length, loweredValue: C.round2(lowered.reduce((s,r) => s+r.value,0)) };
     if (window.CentralShell && window.CentralShell.setReportCompany) window.CentralShell.setReportCompany(beneficiary);
     return all.map((r,i) => ({ ...r, bankStatus: r.status, id: 'I' + (i+1) }));
   }
 
-  async function readTextWindows(file) {
-    const buffer = await file.arrayBuffer();
-    try { return new TextDecoder('windows-1252').decode(buffer); }
-    catch { return new TextDecoder('utf-8').decode(buffer); }
-  }
-
-  function htmlTableToMatrix(html) {
-    const doc = new DOMParser().parseFromString(html, 'text/html');
-    const tables = Array.from(doc.querySelectorAll('table'));
-    if (!tables.length) return [];
-    // Choose the table most likely to contain the bank report.
-    const table = tables.sort((a,b) => b.rows.length - a.rows.length)[0];
-    return Array.from(table.rows).map(tr => Array.from(tr.cells).map(td => td.innerText.trim()));
-  }
-
-  function findCompanionFromHtml(html) {
-    const matches = [...html.matchAll(/(?:href|src)=["']([^"']*sheet\d+\.htm)["']/gi)].map(m => m[1]);
-    return matches[0] || '';
-  }
-
-  function locateCompanion(ref) {
-    const base = String(ref || '').split(/[\\/]/).pop().toLowerCase();
-    return state.files.find(f => {
-      const name = f.name.toLowerCase();
-      const rel = (f.webkitRelativePath || '').toLowerCase();
-      return name === base || rel.endsWith('/' + base) || rel.endsWith(base);
-    });
-  }
-
-  async function parseItauFiles() {
-    if (els.itauText && els.itauText.value.trim() && !findPrimaryFile()) {
-      parseItauPastedText();
-      return state.itauRows;
-    }
-    const primary = findPrimaryFile();
-    if (!primary) throw new Error('Selecione o arquivo do Itaú ou cole os dados no campo.');
-
-    const ext = (primary.name.split('.').pop() || '').toLowerCase();
-    let matrix = [];
-
-    if (ext === 'pdf') {
-      state.paymentMode = false;
-      state.pdfReport = null;
-      state.itauRows = await parseItauPdf(primary);
-      els.companionBox.classList.add('hidden');
-      const total = state.itauRows.filter(r => C.normalizeText(r.bankStatus) === 'liquidado').reduce((s, r) => s + r.value, 0);
-      const report = state.pdfReport;
-      const identity = [report.beneficiary, report.cnpj].filter(Boolean).join(' / ');
-      setStatus(els.fileStatus, `${primary.name}: ${identity ? identity + ' · ' : ''}${state.itauRows.length - report.loweredCount} liquidados (${brl(total)}). ${report.loweredCount} baixados (${brl(report.loweredValue)}) identificados separadamente.`, 'ok');
-      return state.itauRows;
-    }
-
-    if (!window.XLSX) throw new Error('A biblioteca de Excel não carregou. Verifique sua conexão e recarregue a página.');
-
-    if (ext === 'htm' || ext === 'html') {
-      const html = await readTextWindows(primary);
-      matrix = htmlTableToMatrix(html);
-      if (!matrix.length) throw new Error('O arquivo HTML selecionado não contém a tabela de recebimentos do Itaú.');
-    } else if (ext === 'xls') {
-      const header = new Uint8Array(await primary.slice(0, 512).arrayBuffer());
-      const probe = new TextDecoder('windows-1252').decode(header).trimStart().toLowerCase();
-      if (probe.startsWith('<html') || probe.startsWith('<!doctype')) {
-        const html = await readTextWindows(primary);
-        matrix = htmlTableToMatrix(html);
-        if (!matrix.length) {
-          const ref = findCompanionFromHtml(html);
-          const companion = locateCompanion(ref || 'sheet001.htm');
-          if (!companion) {
-            els.companionBox.classList.remove('hidden');
-            throw new Error('Este VEICULOS.xls usa uma pasta auxiliar. Selecione também o arquivo sheet001.htm.');
-          }
-          const sheetHtml = await readTextWindows(companion);
-          matrix = htmlTableToMatrix(sheetHtml);
-          if (!matrix.length) throw new Error('O arquivo auxiliar foi localizado, mas não encontrei a tabela de recebimentos.');
-        }
-      } else {
-        const wb = XLSX.read(await primary.arrayBuffer(), { type: 'array', cellDates: true });
-        const ws = wb.Sheets[wb.SheetNames[0]];
-        matrix = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false, dateNF: 'dd/mm/yyyy' });
-      }
-    } else {
-      const wb = XLSX.read(await primary.arrayBuffer(), { type: 'array', cellDates: true });
-      const ws = wb.Sheets[wb.SheetNames[0]];
-      matrix = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false, dateNF: 'dd/mm/yyyy' });
-    }
-
-    // Primeiro tenta o formato de pagamentos do Itaú (Data/Razão Social/Valor).
-    try {
-      state.itauRows = C.extractItauPaymentRows(matrix);
-      state.paymentMode = true;
-      els.companionBox.classList.add('hidden');
-      const total = state.itauRows.reduce((s, r) => s + r.value, 0);
-      setStatus(els.fileStatus, `${primary.name}: ${state.itauRows.length} pagamentos identificados (${brl(total)}).`, 'ok');
-      return state.itauRows;
-    } catch (_) {}
-
-    state.paymentMode = false;
-    state.itauRows = C.extractItauRows(matrix);
-    els.companionBox.classList.add('hidden');
-    const total = state.itauRows.reduce((s, r) => s + r.value, 0);
-    setStatus(els.fileStatus, `${primary.name}: ${state.itauRows.length} recebimentos identificados (${brl(total)}).`, 'ok');
-    return state.itauRows;
-  }
-
-
-  function parseItauPastedText() {
-    const text = els.itauText ? els.itauText.value.trim() : '';
-    if (!text) return false;
-
-    const rows = text.split(/\r?\n/)
-      .map(line => line.trim())
-      .filter(line => line && !/^\|?\s*-+/.test(line))
-      .map(line => {
-        if (line.includes('|')) return line.split('|').map(v => v.trim()).filter(Boolean);
-        return line.split(/\t|;/).map(v => v.trim());
-      });
-
-    const header = ['pagador','seu numero','valor'];
-    let matrix = rows;
-    // O Itaú colado normalmente não traz cabeçalho. Monta uma estrutura compatível.
-    const converted = rows.map(row => {
-      const cols = row;
-      if (cols.length >= 7 && /\d/.test(cols[6])) {
-        const seuNumero = String(cols[6]).replace(/[^0-9]/g,'');
-        const note = seuNumero.length > 3 ? seuNumero.slice(0,-3) : seuNumero;
-        return [cols[0], '', cols[3], note, seuNumero];
-      }
-      return cols;
-    });
-
-    try {
-      state.itauRows = C.extractItauPaymentRows(rows);
-      state.paymentMode = true;
-      state.files = [];
-      state.primaryFile = null;
-      setStatus(els.itauPasteStatus, `${state.itauRows.length} pagamentos Itaú identificados.`, 'ok');
-      return true;
-    } catch (_) {}
-    try {
-      state.files = [];
-      state.primaryFile = null;
-      state.paymentMode = false;
-      state.itauRows = C.extractItauRows([['Pagador','Data','Valor','Nota','Seu número'], ...converted]);
-    } catch(e) {
-      state.itauRows = C.extractItauRows(converted);
-    }
-
-    const total = state.itauRows.reduce((s, r) => s + r.value, 0);
-    setStatus(els.itauPasteStatus, `${state.itauRows.length} pagamentos Itaú identificados (${brl(total)}).`, 'ok');
-    setStatus(els.fileStatus, 'Dados Itaú carregados por colagem.', 'ok');
-    return true;
-  }
-
-  async function handleFiles(files, setPrimary = false) {
-    if (setPrimary && files && files.length) {
-      state.primaryFile = files[0];
-      state.itauRows = [];
-      state.reconciliation = null;
-      state.pdfReport = null;
-      els.results.classList.add('hidden');
-      if (window.CentralShell && window.CentralShell.setReportCompany) window.CentralShell.setReportCompany('');
-    }
-    mergeFiles(files);
-    const primary = findPrimaryFile();
-    if (primary) setStatus(els.fileStatus, `${primary.name} selecionado. Lendo dados...`);
-    els.analyzeBtn.disabled = true;
-    try {
-      await parseItauFiles();
-    } catch (err) {
-      state.itauRows = [];
-      setStatus(els.fileStatus, err.message, 'error');
-    } finally {
-      els.analyzeBtn.disabled = false;
-    }
-  }
-
-  async function parseDealerFile(file) {
-    if (!file) return null;
-    if (!window.XLSX) throw new Error('A biblioteca de Excel não carregou.');
-    const wb = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
-    const ws = wb.Sheets[wb.SheetNames[0]];
-    const matrix = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false, dateNF: 'dd/mm/yyyy' });
-    const rows = C.extractDealerExcelRows(matrix);
-    setStatus(els.dealerStatus, `${file.name}: ${rows.length} títulos do Dealer identificados.`, 'ok');
-    return rows;
-  }
-
-  async function analyze() {
+  async function handleFiles(files) {
+    const file = files && files[0];
+    if (!file) return;
+    state.primaryFile = file;
+    state.itauRows = [];
+    state.reconciliation = null;
+    state.pdfReport = null;
+    els.results.classList.add('hidden');
     els.mainMessage.textContent = '';
+    if (window.CentralShell && window.CentralShell.setReportCompany) window.CentralShell.setReportCompany('');
+    els.analyzeBtn.disabled = true;
+    setStatus(els.fileStatus, file.name + ': lendo PDF...');
     try {
-      if (!state.itauRows.length) {
-        if (findPrimaryFile()) await parseItauFiles();
-        else if (!parseItauPastedText()) throw new Error('Carregue o PDF do Itaú ou cole os dados.');
-      }
-      if (state.paymentMode && els.dealerFile && els.dealerFile.files && els.dealerFile.files[0]) {
-        const dealerRows = await parseDealerFile(els.dealerFile.files[0]);
-        state.reconciliation = C.reconcilePayments(state.itauRows, dealerRows);
-      } else {
-        const dealerText = els.dealerText.value.trim();
-        if (!dealerText) throw new Error('Selecione o Excel do Dealer ou cole os movimentos do Dealer.');
-        const entries = C.parseDealerText(dealerText);
-        setStatus(els.dealerStatus, `${entries.length} movimentos reconhecidos no Dealer.`, 'ok');
-        state.reconciliation = C.reconcile(state.itauRows, entries);
-      }
+      if (!/\.pdf$/i.test(file.name)) throw new Error('Selecione o relatório de cobrança em PDF.');
+      const rows = await parseItauPdf(file);
+      if (state.primaryFile !== file) return;
+      state.itauRows = rows;
+      const report = state.pdfReport;
+      const total = rows.filter(r => C.normalizeText(r.bankStatus) === 'liquidado').reduce((s, r) => s + r.value, 0);
+      const identity = [report.beneficiary, report.cnpj].filter(Boolean).join(' / ');
+      setStatus(els.fileStatus, file.name + ': ' + (identity ? identity + ' · ' : '') + (rows.length - report.loweredCount) + ' liquidados (' + brl(total) + '). ' + report.loweredCount + ' baixados (' + brl(report.loweredValue) + ').', 'ok');
+    } catch (err) {
+      if (state.primaryFile !== file) return;
+      state.itauRows = [];
+      setStatus(els.fileStatus, err.message || 'Não foi possível ler o PDF.', 'error');
+    } finally {
+      if (state.primaryFile === file) els.analyzeBtn.disabled = false;
+    }
+  }
+
+  function analyze() {
+    els.mainMessage.textContent = '';
+    els.results.classList.add('hidden');
+    state.reconciliation = null;
+    try {
+      if (!state.itauRows.length) throw new Error('Selecione um PDF de cobrança válido do Itaú.');
+      const dealerText = els.dealerText.value.trim();
+      if (!dealerText) throw new Error('Cole a relação de movimentos do Dealer.');
+      const entries = C.parseDealerText(dealerText);
+      setStatus(els.dealerStatus, entries.length + ' movimentos reconhecidos no Dealer.', 'ok');
+      state.reconciliation = C.reconcile(state.itauRows, entries);
       state.view = 'exceptions';
       document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === state.view));
       updateSummary(); render(); els.results.classList.remove('hidden');
       els.results.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (err) {
-      els.mainMessage.textContent = err && err.message ? err.message : 'Não foi possível analisar os arquivos.';
+      els.mainMessage.textContent = err && err.message ? err.message : 'Não foi possível analisar os dados.';
       els.mainMessage.style.color = '#c0392b';
     }
   }
@@ -750,7 +574,7 @@
     $('kpiDiff').textContent = diffs;
     $('kpiMissing').textContent = `${missing} não localizado${missing === 1 ? '' : 's'} · ${lowered.length} baixado${lowered.length === 1 ? '' : 's'} à parte`;
     $('kpiAdjust').textContent = adjustments;
-    $('kpiAdjustSub').textContent = state.paymentMode ? `${rr.filter(r=>r.status==='review').length} para revisar` : `${withInterest} com juros · ${withDiscount} com desconto`;
+    $('kpiAdjustSub').textContent = `${withInterest} com juros · ${withDiscount} com desconto`;
   }
 
   function currentRows() {
@@ -877,32 +701,26 @@
   }
 
   function clearAll() {
-    state.files = []; state.itauRows = []; state.reconciliation = null; state.view = 'exceptions'; state.search = ''; state.primaryFile = null; state.paymentMode = false; state.pdfReport = null;
+    state.itauRows = []; state.reconciliation = null; state.view = 'exceptions'; state.search = ''; state.primaryFile = null; state.pdfReport = null;
     if (window.CentralShell && window.CentralShell.setReportCompany) window.CentralShell.setReportCompany('');
-    els.itauFile.value = ''; els.companionFile.value = ''; els.companionFolder.value = ''; if (els.dealerFile) els.dealerFile.value = ''; if (els.dealerFile) els.dealerFile.value = '';
-    els.dealerText.value = ''; if (els.itauText) els.itauText.value = ''; els.searchInput.value = ''; els.mainMessage.textContent = '';
-    els.results.classList.add('hidden'); els.companionBox.classList.add('hidden');
-    setStatus(els.fileStatus, 'Nenhum arquivo carregado.');
-    setStatus(els.dealerStatus, 'Aguardando dados do Dealer.');
+    els.itauFile.value = '';
+    els.dealerText.value = ''; els.searchInput.value = ''; els.mainMessage.textContent = '';
+    els.results.classList.add('hidden');
+    els.analyzeBtn.disabled = false;
+    setStatus(els.fileStatus, '');
+    setStatus(els.dealerStatus, '');
   }
 
-  els.itauFile.addEventListener('change', e => handleFiles(e.target.files, true));
-  els.companionFile.addEventListener('change', e => handleFiles(e.target.files));
-  els.companionFolder.addEventListener('change', e => handleFiles(e.target.files));
-  if (els.dealerFile) els.dealerFile.addEventListener('change', e => { const f=e.target.files&&e.target.files[0]; if(f) setStatus(els.dealerStatus, `${f.name}: arquivo selecionado.`, 'muted'); });
-  if (els.dealerFile) els.dealerFile.addEventListener('change', e => { const f=e.target.files&&e.target.files[0]; if(f) setStatus(els.dealerStatus, `${f.name}: arquivo selecionado.`, 'muted'); });
+  els.itauFile.addEventListener('change', e => handleFiles(e.target.files));
   els.dealerText.addEventListener('input', () => {
+    state.reconciliation = null;
+    els.results.classList.add('hidden');
+    els.mainMessage.textContent = '';
     const text = els.dealerText.value.trim();
-    if (!text) return setStatus(els.dealerStatus, 'Aguardando dados do Dealer.');
-    try { const rows = C.parseDealerText(text); setStatus(els.dealerStatus, `${rows.length} movimentos reconhecidos.`, 'ok'); }
+    if (!text) return setStatus(els.dealerStatus, '');
+    try { const rows = C.parseDealerText(text); setStatus(els.dealerStatus, rows.length + ' movimentos reconhecidos.', 'ok'); }
     catch { setStatus(els.dealerStatus, 'Texto inserido. A análise validará a estrutura.', 'muted'); }
   });
-  if (els.itauText) {
-    els.itauText.addEventListener('input', () => {
-      if (els.itauText.value.trim()) setStatus(els.itauPasteStatus, 'Dados Itaú colados. Clique em Analisar conciliação.', 'muted');
-      else setStatus(els.itauPasteStatus, 'Aguardando dados colados.');
-    });
-  }
   els.analyzeBtn.addEventListener('click', analyze);
   els.clearBtn.addEventListener('click', clearAll);
   els.exportBtn.addEventListener('click', exportExcel);
@@ -916,37 +734,3 @@
 
   // V48.4: arrastar e soltar passou para o shell da Central (shell.js), em todos os campos de arquivo.
 })();
-  async function parseDealerFile(file) {
-    if (!file) return null;
-    if (!window.XLSX) throw new Error('A biblioteca de Excel não carregou.');
-    const wb = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
-    const ws = wb.Sheets[wb.SheetNames[0]];
-    const matrix = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false, dateNF: 'dd/mm/yyyy' });
-    const rows = C.extractDealerExcelRows(matrix);
-    setStatus(els.dealerStatus, `${file.name}: ${rows.length} títulos do Dealer identificados.`, 'ok');
-    return rows;
-  }
-
-  async function analyze() {
-    els.mainMessage.textContent = '';
-    try {
-      await parseItauFiles();
-      if (state.paymentMode && els.dealerFile && els.dealerFile.files && els.dealerFile.files[0]) {
-        const dealerRows = await parseDealerFile(els.dealerFile.files[0]);
-        state.reconciliation = C.reconcilePayments(state.itauRows, dealerRows);
-      } else {
-        const dealerText = els.dealerText.value.trim();
-        if (!dealerText) throw new Error('Selecione o Excel do Dealer ou cole os movimentos do Dealer.');
-        const entries = C.parseDealerText(dealerText);
-        setStatus(els.dealerStatus, `${entries.length} movimentos reconhecidos no Dealer.`, 'ok');
-        state.reconciliation = C.reconcile(state.itauRows, entries);
-      }
-      state.view = 'exceptions';
-      document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === state.view));
-      updateSummary(); render(); els.results.classList.remove('hidden');
-      els.results.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    } catch (err) {
-      els.mainMessage.textContent = err && err.message ? err.message : 'Não foi possível analisar os arquivos.';
-      els.mainMessage.style.color = '#c0392b';
-    }
-  }
