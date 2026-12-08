@@ -10,20 +10,21 @@
   <link rel="stylesheet" href="styles.css?v=48.6" />
 <link rel="stylesheet" href="../ui-premium.css?v=wide-20261127">
 <link rel="stylesheet" href="../shell.css?v=2.9-header-flat-20261203">
-<script src="../shell.js?v=2.9-logo-20261203"></script>
+<script src="../shell.js?v=2.9-cobranca-pdf-20261208"></script>
 </head>
 <body>
   <header class="cf-page-header"><h1>Conciliação Cobrança</h1><div class="cf-header-actions"><button id="clearBtn" class="btn btn-secondary" type="button">Limpar dados</button></div></header>
 
-  <main class="container">
+  <main class="container" data-company-filter>
 
     <section class="input-grid">
       <article class="card input-card">
-        <div class="step"><span>1</span><div><h3>Arquivo do Itaú</h3></div></div>
+        <div class="step"><span>1</span><div><h3>Relatório de cobrança do Itaú</h3></div></div>
         <label class="btn btn-secondary">
-          Selecionar Excel do Itaú
-          <input id="itauFile" type="file" accept=".xlsx,.xls,.htm,.html,.pdf" multiple hidden />
+          Selecionar PDF do Itaú
+          <input id="itauFile" type="file" accept=".pdf,application/pdf" hidden />
         </label>
+        <p class="status-line muted">Boletos baixados e liquidados (PDF original do Itaú).</p>
         <div id="fileStatus" class="status-line muted">Nenhum arquivo carregado.</div>
 
         <div class="paste-box">
@@ -123,7 +124,7 @@
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
   <script src="worker-config.js"></script>
   <script src="core.js"></script>
-  <script src="app.js?v=48.4"></script>
+  <script src="app.js?v=48.5-pdf-20261208"></script>
 
 
 
