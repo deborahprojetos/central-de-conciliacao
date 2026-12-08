@@ -95,7 +95,7 @@
     return null;
   }
   var ACTIVE = currentModule();
-  var COMPANY = resolveCompany(ACTIVE);
+  var COMPANY = ACTIVE === 'itau-dealer' ? null : resolveCompany(ACTIVE);
 
   // Conciliação Banco Util: um período salvo por empresa.
   // O período salvo antes da separação por empresa é vinculado à primeira empresa escolhida.
@@ -734,13 +734,23 @@
     difalStateFor: difalStateFor, pendingFor: pendingFor, extratoSummary: extratoSummary,
     INDICATORS_START: INDICATORS_START,
     slug: slug, companyById: companyById, companyByName: companyByName, addCompanies: addCompanies,
+    setReportCompany: function (beneficiary) {
+      if (ACTIVE !== 'itau-dealer') return;
+      var name = String(beneficiary || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+      var words = name.split(/[^a-z0-9]+/).filter(Boolean);
+      var matches = COMPANIES.filter(function (c) {
+        return slug(name) === slug(c.name) || words.indexOf(slug(c.name)) !== -1;
+      });
+      COMPANY = matches.length === 1 ? matches[0].id : null;
+      refreshCompanyUI();
+    },
     refreshCompanies: function () { renderCompanyBar(); }
   };
 
   function init() {
     var active = ACTIVE;
     buildSidebar(active);
-    var hasOwnCompanyFilter = !!document.querySelector('main[data-company-filter]');
+    var hasOwnCompanyFilter = active === 'itau-dealer' || !!document.querySelector('main[data-company-filter]');
     if (!hasOwnCompanyFilter) buildCompanyBar();
     refreshCompanyUI();
     startCapture(active);
