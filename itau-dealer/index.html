@@ -66,16 +66,18 @@
 
     <section id="results" class="results hidden">
       <div class="summary-grid">
-        <article class="summary-card"><span>Títulos Itaú</span><strong id="kpiItau">0</strong><small id="kpiItauTotal">R$ 0,00</small></article>
+        <article class="summary-card"><span>Títulos Itaú</span><strong id="kpiItau">0</strong><small id="kpiItauTotal">R$ 0,00</small><small>Somente valores liquidados</small></article>
         <article class="summary-card good"><span>Conciliados</span><strong id="kpiOk">0</strong><small id="kpiOkSub">Sem diferença</small></article>
         <article class="summary-card danger"><span>Divergências</span><strong id="kpiDiff">0</strong><small id="kpiMissing">0 não localizados</small></article>
+        <article class="summary-card warn"><span>Baixados no Itaú</span><strong id="kpiLowered">0</strong><small id="kpiLoweredTotal">R$ 0,00</small></article>
         <article class="summary-card warn"><span>Revisão / ajustes</span><strong id="kpiAdjust">0</strong><small id="kpiAdjustSub">Revisão, juros ou desconto</small></article>
       </div>
 
       <div class="card table-card">
         <div class="table-toolbar">
           <div class="tabs" role="tablist">
-            <button class="tab active" data-view="exceptions" type="button">Divergências</button>
+            <button class="tab active" data-view="exceptions" type="button">Divergências / baixados</button>
+            <button class="tab" data-view="lowered" type="button">Baixados</button>
             <button class="tab" data-view="adjustments" type="button">Revisar / ajustes</button>
             <button class="tab" data-view="all" type="button">Todos</button>
             <button class="tab" data-view="dealerOnly" type="button">Somente Dealer</button>
@@ -89,7 +91,7 @@
 
         <div class="legend">
           <span><i class="dot dot-red"></i> diferença / ausente</span>
-          <span><i class="dot dot-yellow"></i> revisar ou ajuste identificado</span>
+          <span><i class="dot dot-yellow"></i> baixado, revisão ou ajuste identificado</span>
           <span><i class="dot dot-green"></i> conciliado</span>
         </div>
 
@@ -99,6 +101,7 @@
               <tr>
                 <th>Pagador</th>
                 <th>Título</th>
+                <th>Status Itaú</th>
                 <th>Total recebido Itaú</th>
                 <th>Principal Dealer</th>
                 <th>Juros / desconto</th>
@@ -123,8 +126,8 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
   <script src="worker-config.js"></script>
-  <script src="core.js"></script>
-  <script src="app.js?v=48.5-pdf-20261208"></script>
+  <script src="core.js?v=20261208-status"></script>
+  <script src="app.js?v=48.6-status-20261208"></script>
 
 
 
