@@ -554,88 +554,121 @@
     }
   }
 
+  function resultViews() {
+    const all = state.reconciliation.results;
+    const onlyDealer = state.reconciliation.dealerOnly || [];
+    return {
+      all: [...all, ...onlyDealer],
+      exceptions: [...all.filter(r => ['difference','missing','review'].includes(r.status)), ...onlyDealer],
+      lowered: all.filter(r => r.status === 'bankLowered'),
+      adjustments: all.filter(r => r.status !== 'bankLowered' && (r.status === 'adjustment' || r.status === 'review' || r.interest > C.MONEY_TOLERANCE || r.discount > C.MONEY_TOLERANCE))
+    };
+  }
+
+  function rowValue(r) {
+    return r.status === 'dealerOnly' ? (r.dealerAdjusted ?? r.dealerValue) : (r.bankTitleValue ?? r.value);
+  }
+
+  function shortStatus(r) {
+    switch (r.status) {
+      case 'bankLowered': return ['Baixado', 'badge-warn'];
+      case 'missing': return ['Não localizado', 'badge-error'];
+      case 'difference': return ['Divergência', 'badge-error'];
+      case 'dealerOnly': return ['Somente Dealer', 'badge-error'];
+      case 'review': return ['Revisar', 'badge-warn'];
+      case 'adjustment': return [r.interest > C.MONEY_TOLERANCE && r.discount > C.MONEY_TOLERANCE ? 'Juros / desconto' : r.interest > C.MONEY_TOLERANCE ? 'Com juros' : r.discount > C.MONEY_TOLERANCE ? 'Com desconto' : 'Com ajuste', 'badge-warn'];
+      default: return ['Conciliado', 'badge-ok'];
+    }
+  }
+
   function updateSummary() {
     const rr = state.reconciliation.results;
+    const views = resultViews();
     const total = rr.reduce((s,r) => s + (r.value || 0), 0);
-    const lowered = rr.filter(r => r.status === 'bankLowered');
-    $('kpiLowered').textContent = lowered.length;
-    $('kpiLoweredTotal').textContent = brl(lowered.reduce((s,r) => s + (r.bankTitleValue || 0), 0));
-    const ok = rr.filter(r => r.status === 'ok' || r.status === 'adjustment' || r.status === 'grouped').length;
-    const diffs = rr.filter(r => ['difference','missing','review'].includes(r.status)).length;
+    const ok = rr.filter(r => ['ok','adjustment','grouped'].includes(r.status)).length;
     const missing = rr.filter(r => r.status === 'missing').length;
-    const adjustments = rr.filter(r => r.status === 'adjustment' || r.status === 'review').length;
-    const withInterest = rr.filter(r => r.interest > C.MONEY_TOLERANCE).length;
-    const withDiscount = rr.filter(r => r.discount > C.MONEY_TOLERANCE).length;
-
+    const withInterest = views.adjustments.filter(r => r.interest > C.MONEY_TOLERANCE).length;
+    const withDiscount = views.adjustments.filter(r => r.discount > C.MONEY_TOLERANCE).length;
+    const otherAdjustments = views.adjustments.filter(r => !(r.interest > C.MONEY_TOLERANCE) && !(r.discount > C.MONEY_TOLERANCE)).length;
+    const divergentValue = views.exceptions.reduce((s,r) => s + Math.abs(r.finalDifference ?? r.difference ?? 0), 0);
     $('kpiItau').textContent = rr.length;
     $('kpiItauTotal').textContent = brl(total);
     $('kpiOk').textContent = ok;
-    $('kpiOkSub').textContent = `${rr.length > lowered.length ? Math.round(ok / (rr.length - lowered.length) * 100) : 0}% dos recebimentos sem diferença`;
-    $('kpiDiff').textContent = diffs;
-    $('kpiMissing').textContent = `${missing} não localizado${missing === 1 ? '' : 's'} · ${lowered.length} baixado${lowered.length === 1 ? '' : 's'} à parte`;
-    $('kpiAdjust').textContent = adjustments;
-    $('kpiAdjustSub').textContent = `${withInterest} com juros · ${withDiscount} com desconto`;
+    $('kpiOkSub').textContent = ok + (ok === 1 ? ' título conciliado' : ' títulos conciliados') + (rr.length - views.lowered.length !== ok ? ' de ' + (rr.length - views.lowered.length) : '');
+    $('kpiLowered').textContent = views.lowered.length;
+    $('kpiLoweredSub').textContent = views.lowered.length + (views.lowered.length === 1 ? ' título baixado' : ' títulos baixados');
+    $('kpiLoweredTotal').textContent = brl(views.lowered.reduce((s,r) => s + (r.bankTitleValue || 0), 0));
+    $('kpiDiff').textContent = views.exceptions.length;
+    $('kpiDiffValue').textContent = brl(C.round2(divergentValue));
+    $('kpiDiffValue').classList.toggle('amount-alert', views.exceptions.length > 0);
+    $('kpiDiffValue').classList.toggle('amount-ok', views.exceptions.length === 0);
+    $('kpiMissing').textContent = missing;
+    $('kpiAdjust').textContent = views.adjustments.length;
+    const adjustments = [];
+    if (withInterest) adjustments.push(withInterest + ' com juros');
+    if (withDiscount) adjustments.push(withDiscount + ' com desconto');
+    if (otherAdjustments) adjustments.push(otherAdjustments + ' para revisão/ajuste');
+    $('kpiAdjustSub').textContent = (views.exceptions.length ? views.exceptions.length + ' pendência(s)' + (adjustments.length ? ' · ' : '') : '') + (adjustments.join(' · ') || (views.exceptions.length ? '' : 'Sem ajustes'));
+    document.querySelectorAll('.tab[data-view]').forEach(t => {
+      const labels = {exceptions:'Divergências',lowered:'Baixados',adjustments:'Ajustes',all:'Todos'};
+      t.textContent = labels[t.dataset.view] + ' (' + views[t.dataset.view].length + ')';
+    });
   }
 
   function currentRows() {
     if (!state.reconciliation) return [];
-    let rows;
-    if (state.view === 'exceptions') rows = state.reconciliation.results.filter(r => ['difference','missing','review','bankLowered'].includes(r.status));
-    else if (state.view === 'lowered') rows = state.reconciliation.results.filter(r => r.status === 'bankLowered');
-    else if (state.view === 'adjustments') rows = state.reconciliation.results.filter(r => r.status === 'adjustment' || r.status === 'review' || r.interest > C.MONEY_TOLERANCE || r.discount > C.MONEY_TOLERANCE);
-    else if (state.view === 'dealerOnly') rows = state.reconciliation.dealerOnly;
-    else rows = state.reconciliation.results;
-
+    const views = resultViews();
+    let rows = views[state.view] || views.exceptions;
     const q = C.normalizeText(state.search);
-    if (q) rows = rows.filter(r => C.normalizeText(`${r.payee} ${r.note} ${r.yourNumber || ''} ${r.bankStatus || ''} ${r.reason}`).includes(q));
+    if (q) rows = rows.filter(r => C.normalizeText([r.payee,r.note,r.installment,r.yourNumber,r.bankStatus,r.reason,shortStatus(r)[0]].join(' ')).includes(q));
     return rows;
   }
 
-  function statusHtml(r) {
-    let cls = 'badge-ok';
-    if (r.status === 'difference' || r.status === 'missing' || r.status === 'dealerOnly') cls = 'badge-error';
-    else if (r.status === 'adjustment' || r.status === 'review' || r.status === 'grouped' || r.status === 'bankLowered') cls = 'badge-warn';
-
-    const details = [];
-    if (r.cnpj) details.push(`CPF/CNPJ Itaú ${r.cnpj}`);
-    if (r.matchedTitles?.length) details.push(`Dealer: ${r.matchedTitles.map(d=>`${d.note||d.parcel||d.id} (${d.name||''}: ${brl(d.value)})`).join(' + ')}`);
-    if (Number.isFinite(r.value)) details.push(`Valor Itaú ${brl(r.value)}`);
-    if (r.status === 'bankLowered') details.push(`Valor nominal do título ${brl(r.bankTitleValue)}`);
-    if (r.receipt > C.MONEY_TOLERANCE) details.push(`Principal ${brl(r.receipt)}`);
-    if (r.interest > C.MONEY_TOLERANCE) details.push(`Juros +${brl(r.interest)}`);
-    if (r.discount > C.MONEY_TOLERANCE) details.push(`Desconto −${brl(r.discount)}`);
-    if ((r.interest > C.MONEY_TOLERANCE || r.discount > C.MONEY_TOLERANCE) && Number.isFinite(r.dealerAdjusted)) details.push(`Total recebido após ajustes ${brl(r.dealerAdjusted)}`);
-    if ((r.status === 'difference') && Number.isFinite(r.finalDifference)) details.push(`Saldo final ${brl(r.finalDifference)}`);
-    if (r.launch) details.push(`Lançamento ${r.launch}`);
-    if (r.dateRelation === 'cash_next_day' && r.date && r.dealerDate) details.push(`Data Itaú ${r.date} → Dealer ${r.dealerDate}`);
-    else if (r.dateRelation === 'cash_later' && r.date && r.dealerDate) details.push(`Data Itaú ${r.date} → Dealer ${r.dealerDate}`);
-    else if (r.dateFallback && r.dealerDate) details.push(`Dealer em ${r.dealerDate}`);
-    return `<span class="badge ${cls}">${esc(r.reason)}</span>${details.length ? `<span class="detail">${esc(details.join(' · '))}</span>` : ''}`;
+  function detailHtml(r) {
+    const fields = [
+      ['Status Itaú', r.bankStatus || (r.status === 'dealerOnly' ? 'Sem registro no Itaú' : '')],
+      ['Seu número', r.yourNumber], ['Nosso número', r.ourNumber],
+      ['Vencimento', r.dueDate], ['Data Itaú', r.status === 'dealerOnly' ? '' : r.date],
+      ['Valor nominal', Number.isFinite(r.bankTitleValue) ? brl(r.bankTitleValue) : ''],
+      ['Recebido Itaú', brl(r.value)], ['Principal Dealer', brl(r.dealerPrincipal)],
+      ['Juros', brl(r.interest)], ['Desconto', brl(r.discount)],
+      ['Total após ajustes', brl(r.dealerAdjusted)],
+      ['Diferença', brl(r.difference)], ['Diferença após ajustes', brl(r.finalDifference)],
+      ['Data caixa Dealer', r.dealerDate || (r.status === 'dealerOnly' ? r.date : '')],
+      ['Data movimento Dealer', r.dealerMovementDate], ['Lançamento Dealer', r.launch]
+    ].filter(([,v]) => v !== '' && v !== null && v !== undefined);
+    return '<div class="result-details"><div class="result-detail-reason">' + esc(r.reason || '') + '</div><dl>' + fields.map(([label,v]) => '<div><dt>' + esc(label) + '</dt><dd>' + esc(v) + '</dd></div>').join('') + '</dl></div>';
   }
 
   function render() {
     const rows = currentRows();
-    els.resultBody.innerHTML = rows.map(r => {
-      const diffCls = r.difference > C.MONEY_TOLERANCE ? 'positive' : (r.difference < -C.MONEY_TOLERANCE ? 'negative' : '');
-      const parcel = r.installment ? `Parcela ${esc(r.installment)}` : (r.date ? esc(r.date) : '');
-      const adjustmentLabel = r.interest > C.MONEY_TOLERANCE
-        ? `Juros +${brl(r.interest)}`
-        : (r.discount > C.MONEY_TOLERANCE ? `Desconto −${brl(r.discount)}` : '—');
-      return `<tr>
-        <td class="payee">${esc(r.payee || '—')}</td>
-        <td class="title-cell"><strong>${esc(r.note)}</strong><small>${parcel}</small></td>
-        <td><span class="badge ${r.status === 'bankLowered' ? 'badge-warn' : (C.normalizeText(r.bankStatus) === 'liquidado' ? 'badge-ok' : '')}">${esc(r.bankStatus || '—')}</span></td>
-        <td class="money"><strong>${brl(r.value)}</strong></td>
-        <td class="money">${brl(r.dealerPrincipal)}</td>
-        <td class="money adjustment-cell">${esc(adjustmentLabel)}</td>
-        <td class="money">${brl(r.dealerAdjusted)}</td>
-        <td class="money ${diffCls}">${brl(r.difference)}</td>
-        <td>${statusHtml(r)}</td>
-      </tr>`;
+    els.resultBody.innerHTML = rows.map((r,i) => {
+      const [label,cls] = shortStatus(r);
+      const parcel = r.installment ? 'Parcela ' + esc(r.installment) : '';
+      const id = 'cobranca-detail-' + i;
+      return '<tr class="result-main"><td class="payee">' + esc(r.payee || '—') + '</td>' +
+        '<td class="title-cell"><button type="button" class="title-toggle" aria-expanded="false" aria-controls="' + id + '"><strong>' + esc(r.note || r.yourNumber || '—') + '</strong><span class="title-chevron" aria-hidden="true">▾</span></button>' +
+        (parcel ? '<small>' + parcel + '</small>' : '') + '</td>' +
+        '<td class="money result-value"><strong>' + brl(rowValue(r)) + '</strong></td>' +
+        '<td><span class="badge ' + cls + '">' + esc(label) + '</span></td></tr>' +
+        '<tr class="result-detail-row hidden" id="' + id + '"><td colspan="4">' + detailHtml(r) + '</td></tr>';
     }).join('');
+    const emptyDivergence = state.view === 'exceptions' && !state.search && !rows.length;
+    els.emptyState.textContent = emptyDivergence ? 'Nenhuma divergência encontrada. Todos os recebimentos foram conciliados.' : 'Nenhum registro nesta visão.';
+    els.emptyState.classList.toggle('empty-ok', emptyDivergence);
     els.emptyState.classList.toggle('hidden', rows.length > 0);
-    els.rowCount.textContent = `${rows.length} registro${rows.length === 1 ? '' : 's'}`;
+    els.rowCount.textContent = rows.length + (rows.length === 1 ? ' registro' : ' registros');
   }
+
+  els.resultBody.addEventListener('click', e => {
+    const button = e.target.closest('.title-toggle');
+    if (!button) return;
+    const detail = $(button.getAttribute('aria-controls'));
+    if (!detail) return;
+    const open = button.getAttribute('aria-expanded') !== 'true';
+    button.setAttribute('aria-expanded', String(open));
+    detail.classList.toggle('hidden', !open);
+  });
 
   function exportExcel() {
     if (!state.reconciliation || !window.XLSX) return;
@@ -666,7 +699,7 @@
       'Data Dealer (Dt. Movimento)': r.dealerMovementDate || '',
       'Relação de datas': r.dateRelation || ''
     }));
-    const exceptions = rows.filter((_, i) => ['difference','missing','review','bankLowered'].includes(state.reconciliation.results[i].status));
+    const exceptions = rows.filter((_, i) => ['difference','missing','review'].includes(state.reconciliation.results[i].status));
     const dealerOnly = state.reconciliation.dealerOnly.map(r => ({
       'Título Dealer': r.note, 'Data Dealer (Dt. Caixa)': r.date, 'Data Dealer (Dt. Movimento)': r.dealerMovementDate || '', 'Recebimento Dealer': r.receipt,
       'Juros': r.interest, 'Desconto': r.discount, 'Valor Dealer (recebimento)': r.dealerValue, 'Valor Dealer ajustado': r.dealerAdjusted,
@@ -675,7 +708,8 @@
     }));
 
     const wb = XLSX.utils.book_new();
-    const ws1 = XLSX.utils.json_to_sheet(exceptions.length ? exceptions : [{ 'Situação': 'Sem divergências' }]);
+    const allExceptions = [...exceptions, ...dealerOnly];
+    const ws1 = XLSX.utils.json_to_sheet(allExceptions.length ? allExceptions : [{ 'Situação': 'Sem divergências' }]);
     const ws2 = XLSX.utils.json_to_sheet(rows);
     const ws3 = XLSX.utils.json_to_sheet(dealerOnly.length ? dealerOnly : [{ 'Situação': 'Nenhum movimento somente no Dealer' }]);
     ws1['!cols'] = [{wch:34},{wch:15},{wch:9},{wch:17},{wch:12},{wch:15},{wch:18},{wch:12},{wch:12},{wch:16},{wch:15},{wch:34},{wch:19},{wch:14}];
@@ -688,8 +722,8 @@
 
   async function copyTable() {
     const rows = currentRows();
-    const header = ['Pagador','Título','Status Itaú','Valor nominal do título Itaú','Total recebido Itaú','Principal Dealer','Juros','Total Dealer após ajustes','Diferença','Situação'];
-    const body = rows.map(r => [r.payee || '', r.note, r.bankStatus || '', r.bankTitleValue ?? r.value ?? '', r.value ?? '', r.dealerPrincipal ?? '', r.interest ?? '', r.dealerAdjusted ?? '', r.difference ?? '', r.reason].join('\t'));
+    const header = ['PAGADOR','TÍTULO','PARCELA','VALOR','STATUS'];
+    const body = rows.map(r => [r.payee || '', r.note || '', r.installment || '', Number.isFinite(rowValue(r)) ? rowValue(r).toFixed(2).replace('.', ',') : '', shortStatus(r)[0]].join('\t'));
     try {
       await navigator.clipboard.writeText([header.join('\t'), ...body].join('\n'));
       const old = els.copyBtn.textContent;
