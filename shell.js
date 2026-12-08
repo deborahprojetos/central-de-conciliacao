@@ -538,7 +538,7 @@
     fileInput:     { zone: '.card',  label: 'Solte aqui a planilha da Cielo' },
     bankFile:      { zone: '.panel', label: 'Solte aqui a planilha do Banco Util' },
     restoreInput:  { zone: '.panel', label: 'Solte aqui o backup (.json) para restaurar', hint: false },
-    itauFile:      { zone: '.card',  label: 'Solte aqui o arquivo do Itaú (Excel, HTML ou PDF)' },
+    itauFile:      { zone: '.card', label: ACTIVE === 'itau-dealer' ? 'Solte aqui o PDF de cobrança do Itaú' : 'Solte aqui o arquivo do Itaú (Excel, HTML ou PDF)' },
     companionFile: { zone: '#companionBox', label: 'Solte aqui o arquivo ou a pasta auxiliar', folders: true, hint: false },
     companionFolder: { skip: true },
     dealerFile:    { zone: '.card',  label: 'Solte aqui o Excel do Dealer' },
