@@ -25,6 +25,36 @@
   .cobranca-inputs .status-error { color: var(--red) !important; }
   .cobranca-inputs .status-ok { color: var(--green) !important; }
   .cobranca-inputs + .action-row { margin-top: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+  .cobranca-summary { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
+  .cobranca-summary .summary-card { padding: 13px 16px; min-width: 0; }
+  .cobranca-summary .summary-card strong { font-size: clamp(19px,2.2vw,27px); margin: 5px 0 3px; overflow-wrap: anywhere; }
+  .cobranca-summary .receipt-sub { color: var(--green); }
+  .cobranca-summary .amount-ok { color: var(--green) !important; }
+  .cobranca-summary .amount-alert { color: var(--red) !important; }
+  .cobranca-table .table-toolbar { padding: 10px 12px; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .cobranca-table .tabs { gap: 3px; }
+  .cobranca-table .tab { padding: 8px 10px; }
+  .cobranca-table table { min-width: 460px; }
+  .cobranca-table th, .cobranca-table td { padding: 9px 14px; }
+  .cobranca-table th:first-child { width: 43%; }
+  .cobranca-table th:nth-child(2) { width: 22%; }
+  .cobranca-table th:nth-child(3) { width: 20%; }
+  .cobranca-table .result-value { text-align: right; }
+  .title-toggle { display: inline-flex; align-items: center; gap: 7px; border: 0; background: transparent; padding: 2px 0; color: var(--navy); font-size: inherit; }
+  .title-toggle:hover strong { text-decoration: underline; }
+  .title-toggle:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+  .title-chevron { font-size: 12px; color: var(--muted); }
+  .title-toggle[aria-expanded="true"] .title-chevron { transform: rotate(180deg); }
+  .cobranca-table .title-cell small { display: block; font-size: 11px; }
+  .result-detail-row td { background: #f7f9fc; }
+  .result-details { padding: 7px 4px; }
+  .result-detail-reason { font-size: 13px; font-weight: 650; margin-bottom: 8px; }
+  .result-details dl { display: grid; grid-template-columns: repeat(auto-fit,minmax(140px,1fr)); gap: 8px 16px; margin: 0; }
+  .result-details dt { color: var(--muted); font-size: 11px; }
+  .result-details dd { margin: 2px 0 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .cobranca-table .empty-state { padding: 24px 12px; }
+  .cobranca-table .empty-ok { color: var(--green); }
+  @media(max-width: 700px) { .cobranca-summary { grid-template-columns: 1fr; } .cobranca-table .table-toolbar { align-items: stretch; } }
 </style>
 </head>
 <body>
@@ -57,34 +87,26 @@
     </section>
 
     <section id="results" class="results hidden">
-      <div class="summary-grid">
-        <article class="summary-card"><span>Títulos Itaú</span><strong id="kpiItau">0</strong><small id="kpiItauTotal">R$ 0,00</small><small>Somente valores liquidados</small></article>
-        <article class="summary-card good"><span>Conciliados</span><strong id="kpiOk">0</strong><small id="kpiOkSub">Sem diferença</small></article>
-        <article class="summary-card danger"><span>Divergências</span><strong id="kpiDiff">0</strong><small id="kpiMissing">0 não localizados</small></article>
-        <article class="summary-card warn"><span>Baixados no Itaú</span><strong id="kpiLowered">0</strong><small id="kpiLoweredTotal">R$ 0,00</small></article>
-        <article class="summary-card warn"><span>Revisão / ajustes</span><strong id="kpiAdjust">0</strong><small id="kpiAdjustSub">Revisão, juros ou desconto</small></article>
+      <div class="summary-grid cobranca-summary">
+        <article class="summary-card"><span>Recebidos no Itaú</span><strong id="kpiItauTotal">R$ 0,00</strong><small id="kpiOkSub" class="receipt-sub">0 títulos conciliados</small></article>
+        <article class="summary-card"><span>Baixados no Itaú</span><strong id="kpiLoweredTotal">R$ 0,00</strong><small id="kpiLoweredSub">0 títulos baixados</small></article>
+        <article class="summary-card"><span>Divergências</span><strong id="kpiDiffValue" class="amount-ok">R$ 0,00</strong><small id="kpiAdjustSub">Sem ajustes</small></article>
       </div>
+      <div hidden aria-hidden="true"><span id="kpiItau">0</span><span id="kpiOk">0</span><span id="kpiDiff">0</span><span id="kpiMissing">0</span><span id="kpiLowered">0</span><span id="kpiAdjust">0</span></div>
 
-      <div class="card table-card">
+      <div class="card table-card cobranca-table">
         <div class="table-toolbar">
-          <div class="tabs" role="tablist">
-            <button class="tab active" data-view="exceptions" type="button">Divergências / baixados</button>
-            <button class="tab" data-view="lowered" type="button">Baixados</button>
-            <button class="tab" data-view="adjustments" type="button">Revisar / ajustes</button>
-            <button class="tab" data-view="all" type="button">Todos</button>
-            <button class="tab" data-view="dealerOnly" type="button">Somente Dealer</button>
+          <div class="tabs" role="group" aria-label="Filtrar resultados">
+            <button class="tab active" data-view="exceptions" type="button">Divergências (0)</button>
+            <button class="tab" data-view="lowered" type="button">Baixados (0)</button>
+            <button class="tab" data-view="adjustments" type="button">Ajustes (0)</button>
+            <button class="tab" data-view="all" type="button">Todos (0)</button>
           </div>
           <div class="toolbar-actions">
-            <input id="searchInput" type="search" placeholder="Buscar pagador ou título" />
-            <button id="copyBtn" class="btn btn-secondary" type="button">Copiar tabela</button>
+            <input id="searchInput" type="search" aria-label="Buscar pagador ou título" placeholder="Buscar pagador ou título" />
+            <button id="copyBtn" class="btn btn-secondary" type="button">Copiar</button>
             <button id="exportBtn" class="btn btn-secondary" type="button">Exportar Excel</button>
           </div>
-        </div>
-
-        <div class="legend">
-          <span><i class="dot dot-red"></i> diferença / ausente</span>
-          <span><i class="dot dot-yellow"></i> baixado, revisão ou ajuste identificado</span>
-          <span><i class="dot dot-green"></i> conciliado</span>
         </div>
 
         <div class="table-wrap">
@@ -93,13 +115,8 @@
               <tr>
                 <th>Pagador</th>
                 <th>Título</th>
-                <th>Status Itaú</th>
-                <th>Total recebido Itaú</th>
-                <th>Principal Dealer</th>
-                <th>Juros / desconto</th>
-                <th>Total após ajustes</th>
-                <th>Diferença</th>
-                <th>Situação</th>
+                <th class="result-value">Valor</th>
+                <th>Status</th>
               </tr>
             </thead>
             <tbody id="resultBody"></tbody>
@@ -119,7 +136,7 @@
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
   <script src="worker-config.js"></script>
   <script src="core.js?v=20261208-status"></script>
-  <script src="app.js?v=48.7-compacta-20261208"></script>
+  <script src="app.js?v=48.8-resultados-20261208"></script>
 
 
 
