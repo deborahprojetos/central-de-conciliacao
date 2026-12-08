@@ -8,7 +8,8 @@
     view: 'exceptions',
     search: '',
     primaryFile: null,
-    paymentMode: false
+    paymentMode: false,
+    pdfReport: null
   };
 
   const $ = (id) => document.getElementById(id);
@@ -473,39 +474,47 @@
     await ensurePdfJs();
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
-    const rawRows = [];
-    for (let p = 1; p <= pdf.numPages; p++) {
-      const page = await pdf.getPage(p);
-      const content = await page.getTextContent();
-      const lines = groupPdfItemsIntoLines(content.items);
-      const cols = findPdfHeaderColumns(lines);
-      for (const line of lines) {
-        const row = parsePdfRow(line, cols);
-        if (row) rawRows.push({ ...row, page: p });
+    const rowPattern = /^(.+?)\s+(\d{2}\/\d{2}\/\d{4})\s+(\d{2}\/\d{2}\/\d{4})\s+([\d.]+,\d{2})\s+(\d{3})\s+(\d+)\s+(\d+)\s+(Liquidado|Baixado)\s+Cobran[cç]a\b/i;
+    const unique = new Map();
+    let beneficiary = '', cnpj = '', reportFound = false, invalid = 0;
+    try {
+      for (let p = 1; p <= pdf.numPages; p++) {
+        const page = await pdf.getPage(p);
+        const content = await page.getTextContent();
+        const lines = groupPdfItemsIntoLines(content.items);
+        for (const line of lines) {
+          const t = line.text;
+          if (normalizePdfText(t).includes('boletos baixados e liquidados')) reportFound = true;
+          const b = t.match(/Nome do benefici[aá]rio\s*:\s*(.+)$/i);
+          const n = t.match(/CNPJ\s*:\s*([\d./-]+)/i);
+          if (b) beneficiary = b[1].trim();
+          if (n) cnpj = n[1];
+          const m = t.match(rowPattern);
+          if (!m) {
+            if (/\b(?:Liquidado|Baixado)\b/i.test(t) && /\d{2}\/\d{2}\/\d{4}/.test(t)) invalid++;
+            continue;
+          }
+          const [, payee, dueDate, date, amount, wallet, ourNumber, yourNumber, status] = m;
+          const value = C.parseMoneyBR(amount);
+          const parsed = C.parseBankTitle(yourNumber);
+          if (!parsed.note || !Number.isFinite(value)) { invalid++; continue; }
+          const key = [wallet, ourNumber, yourNumber, date, status, amount].join('|');
+          if (!unique.has(key)) unique.set(key, {
+            sourceRow: 'PDF pág. ' + p, payee, dueDate, date, value: C.round2(value),
+            wallet, ourNumber, yourNumber, status, note: parsed.note, installment: parsed.installment
+          });
+        }
       }
-    }
-
-    // Remove exact duplicates that can occur when a PDF contains an invisible text layer twice.
-    const unique = [];
-    const seen = new Set();
-    for (const r of rawRows) {
-      const key = `${r.payee}|${r.date}|${r.value}|${r.yourNumber}`;
-      if (seen.has(key)) continue;
-      seen.add(key); unique.push(r);
-    }
-
-    // Alguns PDFs emitidos pelo Itaú via “Microsoft Print to PDF” são somente imagem.
-    // Nesses casos, cai automaticamente para OCR no navegador.
-    if (!unique.length) return parseItauPdfWithWorker(file);
-
-    return unique.map((r, i) => {
-      const parsed = C.parseBankTitle(r.yourNumber);
-      return {
-        id: 'I' + (i + 1), sourceRow: `PDF pág. ${r.page}`,
-        payee: r.payee, yourNumber: r.yourNumber, note: parsed.note, installment: parsed.installment,
-        date: r.date, value: C.round2(r.value)
-      };
-    }).filter(r => r.note);
+    } finally { await pdf.destroy(); }
+    if (!reportFound || !unique.size) throw new Error('Não reconheci o relatório Boletos baixados e liquidados do Itaú. Selecione o PDF original com texto selecionável.');
+    if (invalid) throw new Error('Há ' + invalid + ' linha(s) de cobrança que não puderam ser lidas com segurança. Confira o PDF antes de conciliar.');
+    const all = Array.from(unique.values());
+    const liquidated = all.filter(r => r.status.toLowerCase() === 'liquidado');
+    const lowered = all.filter(r => r.status.toLowerCase() === 'baixado');
+    state.pdfReport = { beneficiary, cnpj, loweredCount: lowered.length, loweredValue: C.round2(lowered.reduce((s,r) => s+r.value,0)) };
+    if (window.CentralShell && window.CentralShell.setReportCompany) window.CentralShell.setReportCompany(beneficiary);
+    if (!liquidated.length) throw new Error('O relatório contém apenas títulos baixados, sem recebimentos liquidados para conciliar.');
+    return liquidated.map((r,i) => ({ ...r, id: 'I' + (i+1) }));
   }
 
   async function readTextWindows(file) {
@@ -549,10 +558,14 @@
     let matrix = [];
 
     if (ext === 'pdf') {
+      state.paymentMode = false;
+      state.pdfReport = null;
       state.itauRows = await parseItauPdf(primary);
       els.companionBox.classList.add('hidden');
       const total = state.itauRows.reduce((s, r) => s + r.value, 0);
-      setStatus(els.fileStatus, `${primary.name}: ${state.itauRows.length} recebimentos identificados no PDF (${brl(total)}).`, 'ok');
+      const report = state.pdfReport;
+      const identity = [report.beneficiary, report.cnpj].filter(Boolean).join(' / ');
+      setStatus(els.fileStatus, `${primary.name}: ${identity ? identity + ' · ' : ''}${state.itauRows.length} liquidados (${brl(total)}). ${report.loweredCount} baixados excluídos (${brl(report.loweredValue)}).`, 'ok');
       return state.itauRows;
     }
 
@@ -662,6 +675,9 @@
       state.primaryFile = files[0];
       state.itauRows = [];
       state.reconciliation = null;
+      state.pdfReport = null;
+      els.results.classList.add('hidden');
+      if (window.CentralShell && window.CentralShell.setReportCompany) window.CentralShell.setReportCompany('');
     }
     mergeFiles(files);
     const primary = findPrimaryFile();
@@ -691,7 +707,10 @@
   async function analyze() {
     els.mainMessage.textContent = '';
     try {
-      if (!state.itauRows.length && !parseItauPastedText()) throw new Error('Carregue o arquivo do Itaú ou cole os dados.');
+      if (!state.itauRows.length) {
+        if (findPrimaryFile()) await parseItauFiles();
+        else if (!parseItauPastedText()) throw new Error('Carregue o PDF do Itaú ou cole os dados.');
+      }
       if (state.paymentMode && els.dealerFile && els.dealerFile.files && els.dealerFile.files[0]) {
         const dealerRows = await parseDealerFile(els.dealerFile.files[0]);
         state.reconciliation = C.reconcilePayments(state.itauRows, dealerRows);
@@ -851,7 +870,8 @@
   }
 
   function clearAll() {
-    state.files = []; state.itauRows = []; state.reconciliation = null; state.view = 'exceptions'; state.search = ''; state.primaryFile = null; state.paymentMode = false;
+    state.files = []; state.itauRows = []; state.reconciliation = null; state.view = 'exceptions'; state.search = ''; state.primaryFile = null; state.paymentMode = false; state.pdfReport = null;
+    if (window.CentralShell && window.CentralShell.setReportCompany) window.CentralShell.setReportCompany('');
     els.itauFile.value = ''; els.companionFile.value = ''; els.companionFolder.value = ''; if (els.dealerFile) els.dealerFile.value = ''; if (els.dealerFile) els.dealerFile.value = '';
     els.dealerText.value = ''; if (els.itauText) els.itauText.value = ''; els.searchInput.value = ''; els.mainMessage.textContent = '';
     els.results.classList.add('hidden'); els.companionBox.classList.add('hidden');
