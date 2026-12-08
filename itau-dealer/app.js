@@ -513,8 +513,7 @@
     const lowered = all.filter(r => r.status.toLowerCase() === 'baixado');
     state.pdfReport = { beneficiary, cnpj, loweredCount: lowered.length, loweredValue: C.round2(lowered.reduce((s,r) => s+r.value,0)) };
     if (window.CentralShell && window.CentralShell.setReportCompany) window.CentralShell.setReportCompany(beneficiary);
-    if (!liquidated.length) throw new Error('O relatório contém apenas títulos baixados, sem recebimentos liquidados para conciliar.');
-    return liquidated.map((r,i) => ({ ...r, id: 'I' + (i+1) }));
+    return all.map((r,i) => ({ ...r, bankStatus: r.status, id: 'I' + (i+1) }));
   }
 
   async function readTextWindows(file) {
@@ -562,10 +561,10 @@
       state.pdfReport = null;
       state.itauRows = await parseItauPdf(primary);
       els.companionBox.classList.add('hidden');
-      const total = state.itauRows.reduce((s, r) => s + r.value, 0);
+      const total = state.itauRows.filter(r => C.normalizeText(r.bankStatus) === 'liquidado').reduce((s, r) => s + r.value, 0);
       const report = state.pdfReport;
       const identity = [report.beneficiary, report.cnpj].filter(Boolean).join(' / ');
-      setStatus(els.fileStatus, `${primary.name}: ${identity ? identity + ' · ' : ''}${state.itauRows.length} liquidados (${brl(total)}). ${report.loweredCount} baixados excluídos (${brl(report.loweredValue)}).`, 'ok');
+      setStatus(els.fileStatus, `${primary.name}: ${identity ? identity + ' · ' : ''}${state.itauRows.length - report.loweredCount} liquidados (${brl(total)}). ${report.loweredCount} baixados (${brl(report.loweredValue)}) identificados separadamente.`, 'ok');
       return state.itauRows;
     }
 
@@ -733,7 +732,10 @@
 
   function updateSummary() {
     const rr = state.reconciliation.results;
-    const total = rr.reduce((s,r) => s + r.value, 0);
+    const total = rr.reduce((s,r) => s + (r.value || 0), 0);
+    const lowered = rr.filter(r => r.status === 'bankLowered');
+    $('kpiLowered').textContent = lowered.length;
+    $('kpiLoweredTotal').textContent = brl(lowered.reduce((s,r) => s + (r.bankTitleValue || 0), 0));
     const ok = rr.filter(r => r.status === 'ok' || r.status === 'adjustment' || r.status === 'grouped').length;
     const diffs = rr.filter(r => ['difference','missing','review'].includes(r.status)).length;
     const missing = rr.filter(r => r.status === 'missing').length;
@@ -744,9 +746,9 @@
     $('kpiItau').textContent = rr.length;
     $('kpiItauTotal').textContent = brl(total);
     $('kpiOk').textContent = ok;
-    $('kpiOkSub').textContent = `${rr.length ? Math.round(ok / rr.length * 100) : 0}% sem diferença`;
+    $('kpiOkSub').textContent = `${rr.length > lowered.length ? Math.round(ok / (rr.length - lowered.length) * 100) : 0}% dos recebimentos sem diferença`;
     $('kpiDiff').textContent = diffs;
-    $('kpiMissing').textContent = `${missing} não localizado${missing === 1 ? '' : 's'}`;
+    $('kpiMissing').textContent = `${missing} não localizado${missing === 1 ? '' : 's'} · ${lowered.length} baixado${lowered.length === 1 ? '' : 's'} à parte`;
     $('kpiAdjust').textContent = adjustments;
     $('kpiAdjustSub').textContent = state.paymentMode ? `${rr.filter(r=>r.status==='review').length} para revisar` : `${withInterest} com juros · ${withDiscount} com desconto`;
   }
@@ -754,25 +756,27 @@
   function currentRows() {
     if (!state.reconciliation) return [];
     let rows;
-    if (state.view === 'exceptions') rows = state.reconciliation.results.filter(r => ['difference','missing','review'].includes(r.status));
+    if (state.view === 'exceptions') rows = state.reconciliation.results.filter(r => ['difference','missing','review','bankLowered'].includes(r.status));
+    else if (state.view === 'lowered') rows = state.reconciliation.results.filter(r => r.status === 'bankLowered');
     else if (state.view === 'adjustments') rows = state.reconciliation.results.filter(r => r.status === 'adjustment' || r.status === 'review' || r.interest > C.MONEY_TOLERANCE || r.discount > C.MONEY_TOLERANCE);
     else if (state.view === 'dealerOnly') rows = state.reconciliation.dealerOnly;
     else rows = state.reconciliation.results;
 
     const q = C.normalizeText(state.search);
-    if (q) rows = rows.filter(r => C.normalizeText(`${r.payee} ${r.note} ${r.yourNumber || ''} ${r.reason}`).includes(q));
+    if (q) rows = rows.filter(r => C.normalizeText(`${r.payee} ${r.note} ${r.yourNumber || ''} ${r.bankStatus || ''} ${r.reason}`).includes(q));
     return rows;
   }
 
   function statusHtml(r) {
     let cls = 'badge-ok';
     if (r.status === 'difference' || r.status === 'missing' || r.status === 'dealerOnly') cls = 'badge-error';
-    else if (r.status === 'adjustment' || r.status === 'review' || r.status === 'grouped') cls = 'badge-warn';
+    else if (r.status === 'adjustment' || r.status === 'review' || r.status === 'grouped' || r.status === 'bankLowered') cls = 'badge-warn';
 
     const details = [];
     if (r.cnpj) details.push(`CPF/CNPJ Itaú ${r.cnpj}`);
     if (r.matchedTitles?.length) details.push(`Dealer: ${r.matchedTitles.map(d=>`${d.note||d.parcel||d.id} (${d.name||''}: ${brl(d.value)})`).join(' + ')}`);
     if (Number.isFinite(r.value)) details.push(`Valor Itaú ${brl(r.value)}`);
+    if (r.status === 'bankLowered') details.push(`Valor nominal do título ${brl(r.bankTitleValue)}`);
     if (r.receipt > C.MONEY_TOLERANCE) details.push(`Principal ${brl(r.receipt)}`);
     if (r.interest > C.MONEY_TOLERANCE) details.push(`Juros +${brl(r.interest)}`);
     if (r.discount > C.MONEY_TOLERANCE) details.push(`Desconto −${brl(r.discount)}`);
@@ -796,6 +800,7 @@
       return `<tr>
         <td class="payee">${esc(r.payee || '—')}</td>
         <td class="title-cell"><strong>${esc(r.note)}</strong><small>${parcel}</small></td>
+        <td><span class="badge ${r.status === 'bankLowered' ? 'badge-warn' : (C.normalizeText(r.bankStatus) === 'liquidado' ? 'badge-ok' : '')}">${esc(r.bankStatus || '—')}</span></td>
         <td class="money"><strong>${brl(r.value)}</strong></td>
         <td class="money">${brl(r.dealerPrincipal)}</td>
         <td class="money adjustment-cell">${esc(adjustmentLabel)}</td>
@@ -818,6 +823,8 @@
       'Parcela': r.installment,
       'Seu número Itaú': r.yourNumber,
       'Data Itaú': r.date,
+      'Status Itaú': r.bankStatus || '',
+      'Valor nominal do título Itaú': r.bankTitleValue ?? r.value,
       'Valor total recebido no Itaú': r.value,
       'Valor principal Dealer': r.dealerPrincipal,
       'Juros': r.interest,
@@ -835,7 +842,7 @@
       'Data Dealer (Dt. Movimento)': r.dealerMovementDate || '',
       'Relação de datas': r.dateRelation || ''
     }));
-    const exceptions = rows.filter((_, i) => ['difference','missing','review'].includes(state.reconciliation.results[i].status));
+    const exceptions = rows.filter((_, i) => ['difference','missing','review','bankLowered'].includes(state.reconciliation.results[i].status));
     const dealerOnly = state.reconciliation.dealerOnly.map(r => ({
       'Título Dealer': r.note, 'Data Dealer (Dt. Caixa)': r.date, 'Data Dealer (Dt. Movimento)': r.dealerMovementDate || '', 'Recebimento Dealer': r.receipt,
       'Juros': r.interest, 'Desconto': r.discount, 'Valor Dealer (recebimento)': r.dealerValue, 'Valor Dealer ajustado': r.dealerAdjusted,
@@ -857,8 +864,8 @@
 
   async function copyTable() {
     const rows = currentRows();
-    const header = ['Pagador','Título','Total recebido Itaú','Principal Dealer','Juros','Total Dealer após ajustes','Diferença','Situação'];
-    const body = rows.map(r => [r.payee || '', r.note, r.value ?? '', r.dealerPrincipal ?? '', r.interest ?? '', r.dealerAdjusted ?? '', r.difference ?? '', r.reason].join('\t'));
+    const header = ['Pagador','Título','Status Itaú','Valor nominal do título Itaú','Total recebido Itaú','Principal Dealer','Juros','Total Dealer após ajustes','Diferença','Situação'];
+    const body = rows.map(r => [r.payee || '', r.note, r.bankStatus || '', r.bankTitleValue ?? r.value ?? '', r.value ?? '', r.dealerPrincipal ?? '', r.interest ?? '', r.dealerAdjusted ?? '', r.difference ?? '', r.reason].join('\t'));
     try {
       await navigator.clipboard.writeText([header.join('\t'), ...body].join('\n'));
       const old = els.copyBtn.textContent;
