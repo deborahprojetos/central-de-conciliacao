@@ -1,0 +1,10 @@
+V49.2 · CONFRONTO CIELO × DEALER · INTEGRIDADE DO VALOR
+- Autorização, parcela, bandeira e data exata continuam obrigatórias para o vínculo direto.
+- Se houver múltiplas parcelas com a mesma chave, priorizar a de menor diferença de valor.
+- Diferença até 1 centavo: Conciliado.
+- Diferença acima de 1 centavo e dentro da tolerância configurada: Conciliado com diferença dentro da tolerância.
+- Diferença ACIMA da tolerância: Divergência de valor – conferir, fora dos conciliados.
+- A divergência aparece como grupo na ponte dos totais e no Excel exportado.
+- Resíduo zero significa que as parcelas receberam uma classificação, não que as pendências estejam resolvidas.
+- A versão de scripts foi atualizada para evitar carregar arquivos antigos em cache.
+ATENÇÃO: O pacote não contém os arquivos financeiros originais DEALER_2812.xlsx e CIELO.xlsx, somente o registro textual de validação da V49.1. Testar os relatórios reais antes de aprovar a conciliação.

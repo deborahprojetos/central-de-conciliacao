@@ -11,3 +11,6 @@
 
 /composicao/*
   Cache-Control: no-cache, no-store, must-revalidate
+
+/cielo-dealer/*
+  Cache-Control: no-cache, no-store, must-revalidate

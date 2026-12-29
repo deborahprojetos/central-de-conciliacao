@@ -1,0 +1,50 @@
+V49 - CONFRONTO CIELO × DEALER (shell 2.10)
+
+Novo menu: Cartões > Confronto Cielo × Dealer (pasta cielo-dealer/)
+- Entrada: planilha Cielo "Recebíveis Detalhado – Lançamentos" e planilha do Dealer com os
+  títulos de cartão em aberto (TituloNumeroParcela, TituloDataEmissao, TituloDataVenc,
+  TipoTituloDescr, TituloValor, TituloSaldo). Arrastar e soltar ou Ctrl+V funcionam nos dois quadros.
+- Tolerância de valor (padrão R$ 1,00). Data da venda sempre exata.
+
+Etapas mostradas na tela
+1. Leitura: lançamentos, bruto e líquido da Cielo (conferidos com o totalizador do relatório),
+   títulos, valor e saldo do Dealer.
+2. Separação das cessões: em cada Unidade de Recebível (Código da chave UR), as vendas mais
+   antigas (data e hora) são marcadas como cedidas até completar o valor cedido. A tela mostra
+   quantas URs fecham centavo a centavo e se o líquido das parcelas livres bate com o totalizador.
+3. Confronto em camadas (cada parcela usada uma vez):
+   1 TituloNumeroParcela = autorização + parcela (retira só o "R" inicial de R+números e zeros à esquerda)
+   2 a mesma chave na base cedida → cedido na Cielo, em aberto no Dealer
+   3 NSU + data + bandeira + parcela + valor (± tolerância), por venda
+   4 possível combinação na base livre: data + bandeira + parcela + valor (± tolerância)
+   5 possível combinação na base cedida
+   Sobras: venda após o último dia do relatório Cielo / vencimento antes do início do
+   relatório / sem correspondência. Parcela livre sem par = Só na Cielo.
+4. Resultado: cards, quadro por status e detalhe com filtro (Dealer × Cielo, Cielo livre,
+   cedidas, excluídos) e busca.
+5. Ponte entre os totais: Total Dealer − conciliados = diferença a explicar, aberta por grupo,
+   com o resíduo (deve ser R$ 0,00) e o lado Cielo (só na Cielo, diferença de valor, taxa MDR).
+
+Exportar Excel: abas Resumo, Confronto, Cedidos_Abertos_Dealer, Cielo_Livre, Cielo_Cedidas,
+Cielo_Excluidos.
+
+Validado com DEALER_2812.xlsx × CIELO.xlsx (29/12/2026):
+- Cielo 1.458 lançamentos, bruto 179.373,65 / líquido 170.112,49 = totalizador.
+- 233 de 233 URs com cessão fecham; 376 parcelas livres (bruto 174.054,19).
+- Dealer 415 títulos: 319 conciliados + 57 pelo NSU (174.054,19, diferença 0,00),
+  23 cedidos em aberto (6.409,65), 7 vendas após 24/12, 3 vencidas antes de 29/12,
+  6 sem correspondência. Resíduo da ponte: R$ 0,00.
+
+Arquivos
+- Novos: cielo-dealer/index.html, core.js, app.js, styles.css
+- shell.js: item no menu, ícone, quadros de arrastar e registro dos indicadores (versão 2.10)
+- _headers: sem cache para /cielo-dealer/*
+- Demais páginas: só o ?v= do shell.js (para o menu novo aparecer). Nenhum app.js/core.js alterado.
+
+V49.1 - CONFRONTO CIELO × DEALER · TELA REORGANIZADA
+- Topo do resultado: ponte entre os totais em cards (Total Dealer − Conciliados = Diferença a
+  explicar) e um card para cada grupo da diferença, com parcelas, valor, saldo e ação.
+- Conferências em selos ao lado do título (totalizador Cielo, URs cedidas que fecham, resíduo).
+- Clicar num card filtra o Detalhe; clicar de novo limpa o filtro.
+- Detalhe com abas (Dealer × Cielo, Cielo livre, cedidas, excluídos), status curtos e totais no rodapé.
+- Etapas 1 a 4 recolhidas, com uma linha de resumo cada.

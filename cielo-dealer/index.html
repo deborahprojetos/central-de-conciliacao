@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Confronto Cielo × Dealer · Central Financeira</title>
+<link rel="icon" type="image/svg+xml" href="../favicon-df.svg?v=20261201">
+<link rel="stylesheet" href="../ui-premium.css?v=wide-20261127">
+<link rel="stylesheet" href="../shell.css?v=2.9-header-flat-20261203">
+<link rel="stylesheet" href="styles.css?v=1.2">
+<script src="../shell.js?v=2.11-confronto-20261229"></script>
+</head>
+<body>
+<header class="cf-page-header"><h1>Confronto Cielo × Dealer</h1></header>
+
+<main class="cd">
+  <section class="cd-box cd-files">
+    <label class="upload" id="cieloBox">
+      <input type="file" id="cdCieloFile" accept=".xlsx,.xls,.xlsm">
+      <span class="up-ico" aria-hidden="true">C</span>
+      <span class="up-txt"><strong>Planilha Cielo</strong><small id="cieloName">Recebíveis Detalhado – Lançamentos</small></span>
+    </label>
+    <label class="upload" id="dealerBox">
+      <input type="file" id="cdDealerFile" accept=".xlsx,.xls,.xlsm,.csv">
+      <span class="up-ico" aria-hidden="true">D</span>
+      <span class="up-txt"><strong>Planilha Dealer</strong><small id="dealerName">Títulos de cartão em aberto</small></span>
+    </label>
+    <div class="money-input" title="Tolerância de valor (data da venda exata)"><span>± R$</span><input id="tolInput" value="1,00" inputmode="decimal" aria-label="Tolerância de valor"></div>
+    <button id="runBtn" class="btn primary" disabled>Executar confronto</button>
+    <div id="errorBox" class="alert error hidden" role="alert"></div>
+    <div id="warningBox" class="alert warning hidden"></div>
+  </section>
+
+  <div id="results" class="hidden">
+
+    <!-- Ponte entre os totais -->
+    <section class="cd-box">
+      <div class="box-head">
+        <h2>Ponte entre os totais</h2>
+        <div class="checks" id="checks"></div>
+        <button id="exportBtn" class="btn ghost" type="button">Exportar Excel</button>
+      </div>
+
+      <div class="flow">
+        <button type="button" class="kcard total" data-filter="all">
+          <span class="k-label">Total Dealer</span>
+          <strong id="bTotalV">—</strong>
+          <span class="k-sub" id="bTotalS">—</span>
+        </button>
+        <span class="op" aria-hidden="true">−</span>
+        <button type="button" class="kcard ok" data-filter="conciliados">
+          <span class="k-label">Conciliados com a Cielo</span>
+          <strong id="bConcV">—</strong>
+          <span class="k-sub" id="bConcS">—</span>
+        </button>
+        <span class="op" aria-hidden="true">=</span>
+        <button type="button" class="kcard diff" data-filter="pendentes">
+          <span class="k-label">Diferença a explicar</span>
+          <strong id="bDiffV">—</strong>
+          <span class="k-sub" id="bDiffS">—</span>
+        </button>
+      </div>
+
+      <div class="explain-head">
+        <span>Composição da diferença</span>
+        <span id="bSum" class="sum"></span>
+      </div>
+      <div class="explain" id="explain"></div>
+
+      <!-- valores lidos pelo painel da Central -->
+      <div class="hidden" aria-hidden="true">
+        <span id="kpiOk"></span><span id="kpiOkV"></span><span id="kpiPending"></span><span id="kpiPendingV"></span>
+        <span id="kpiCieloOnly"></span><span id="kpiTotal"></span><span id="kpiTotalV"></span>
+      </div>
+    </section>
+
+    <!-- Detalhe -->
+    <section class="cd-box" id="detalhe">
+      <div class="box-head">
+        <h2>Detalhe</h2>
+        <div class="seg" role="tablist" aria-label="Base">
+          <button type="button" data-view="dealer" class="is-on">Dealer × Cielo</button>
+          <button type="button" data-view="livre">Cielo livre</button>
+          <button type="button" data-view="cedidas">Cielo cedidas</button>
+          <button type="button" data-view="excluidos">Cielo excluídos</button>
+        </div>
+      </div>
+      <div class="tools">
+        <select id="statusSel" aria-label="Status"></select>
+        <input id="searchInput" type="search" placeholder="Buscar título, autorização, NSU ou valor" aria-label="Buscar">
+        <span id="detailCount" class="muted"></span>
+      </div>
+      <div class="table-wrap detail-wrap"><table class="grid">
+        <thead id="detailHead"></thead>
+        <tbody id="detailBody"></tbody>
+        <tfoot id="detailFoot"></tfoot>
+      </table></div>
+    </section>
+
+    <!-- Etapas -->
+    <section class="cd-box">
+      <div class="box-head"><h2>Etapas do confronto</h2></div>
+      <details class="step">
+        <summary><b>1</b><span class="st-title">Leitura dos arquivos</span><span class="st-sum" id="sum1"></span></summary>
+        <div class="step-body two">
+          <table class="grid kv" id="s1Cielo"></table>
+          <table class="grid kv" id="s1Dealer"></table>
+        </div>
+      </details>
+      <details class="step">
+        <summary><b>2</b><span class="st-title">Separação das cessões</span><span class="st-sum" id="sum2"></span></summary>
+        <div class="step-body"><div class="table-wrap"><table class="grid">
+          <thead><tr><th>Grupo</th><th class="num">Linhas</th><th class="num">Valor bruto</th><th class="num">Valor líquido</th><th>Uso</th></tr></thead>
+          <tbody id="s2Body"></tbody>
+        </table></div></div>
+      </details>
+      <details class="step">
+        <summary><b>3</b><span class="st-title">Confronto em camadas</span><span class="st-sum" id="sum3"></span></summary>
+        <div class="step-body"><div class="table-wrap"><table class="grid">
+          <thead><tr><th>Camada</th><th>Critério</th><th class="num">Parcelas</th><th class="num">Valor</th></tr></thead>
+          <tbody id="s3Body"></tbody>
+        </table></div></div>
+      </details>
+      <details class="step">
+        <summary><b>4</b><span class="st-title">Lado Cielo</span><span class="st-sum" id="sum4"></span></summary>
+        <div class="step-body"><div class="table-wrap"><table class="grid">
+          <thead><tr><th></th><th class="num">Valor bruto</th><th class="num">Valor líquido</th></tr></thead>
+          <tbody id="s4Body"></tbody>
+        </table></div></div>
+      </details>
+    </section>
+  </div>
+</main>
+
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script src="core.js?v=1.3"></script>
+<script src="app.js?v=1.3"></script>
+</body>
+</html>
