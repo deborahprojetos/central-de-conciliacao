@@ -14,6 +14,71 @@ const statusLabel=s=>STATUS[s]||s;
 const statusClass=s=>({CONCILIADO:'ok',CONCILIADO_AGRUPADO:'ok',CONCILIADO_VALOR:'value',ANALISAR_CONCILIACAO:'review',NAO_ENCONTRADO:'bad',ENCONTRADO_PARCIAL:'partial'}[s]||'');
 const analyzeBtn=$('analyze');
 
+/* Marcação manual, independente da conciliação automática. */
+const reviewStorageKey=()=> 'cf:pagamentos:dealer-manual:v1:'+
+  ((window.CentralShell&&window.CentralShell.company())||'sem-empresa');
+function loadManualReviews(){
+  try{
+    const data=JSON.parse(localStorage.getItem(reviewStorageKey())||'{}');
+    return data&&typeof data==='object'&&!Array.isArray(data)?data:{};
+  }catch(e){return {}}
+}
+const manualReviews=loadManualReviews();
+let dealerReviewFilter='all';
+function manualStatus(key){return manualReviews[key]==='concluido'?'concluido':'pendente'}
+function saveManualStatus(key,status){
+  if(!/^[a-f0-9]{16}-\d+$/.test(key)||!['concluido','pendente'].includes(status))return false;
+  const old=manualReviews[key];
+  if(status==='concluido')manualReviews[key]='concluido';
+  else delete manualReviews[key];
+  try{localStorage.setItem(reviewStorageKey(),JSON.stringify(manualReviews));return true}
+  catch(e){if(old===undefined)delete manualReviews[key];else manualReviews[key]=old;return false}
+}
+function normalizedReviewText(v){
+  return String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toUpperCase();
+}
+function bankReviewSignature(i){
+  return JSON.stringify([
+    dt(i.date),normalizedReviewText(i.name||i.payee||i.bankName),
+    String(i.taxId||i.document||'').replace(/\D/g,''),
+    Math.round(Number(i.value||0)*100),
+    normalizedReviewText(i.account),normalizedReviewText(i.history)
+  ]);
+}
+function bankReviewHash(s){
+  let h=14695981039346656037n;
+  for(let i=0;i<s.length;i++){
+    h^=BigInt(s.charCodeAt(i));
+    h=BigInt.asUintN(64,h*1099511628211n);
+  }
+  return h.toString(16).padStart(16,'0');
+}
+function buildBankReviewKeys(items){
+  const occurrence=new Map(),keys=new Map();
+  items.slice().sort((a,b)=>(a.itau[0]?._order??0)-(b.itau[0]?._order??0)).forEach(x=>{
+    const sig=bankReviewSignature(x.itau[0]);
+    const n=(occurrence.get(sig)||0)+1;
+    occurrence.set(sig,n);
+    keys.set(x,bankReviewHash(sig)+'-'+n);
+  });
+  return keys;
+}
+function manualDealerSelect(x,key){
+  const status=manualStatus(key),i=x.itau[0]||{};
+  return '<select class="manual-dealer-select is-'+status+'" data-review-key="'+esc(key)+
+    '" aria-label="Situação no Dealer para '+esc(i.name||i.payee||'pagamento')+' de '+brl(i.value)+'">'+
+    '<option value="pendente"'+(status==='pendente'?' selected':'')+'>Pendente</option>'+
+    '<option value="concluido"'+(status==='concluido'?' selected':'')+'>Concluído</option></select>';
+}
+function manualDealerToolbar(total,shown,pending,completed){
+  const options=[['all','Todos',total],['pendente','Pendentes',pending],['concluido','Concluídos',completed]];
+  return '<div class="manual-review-tools">'+
+    '<label class="manual-filter-label">Filtrar registro no Dealer <select id="dealerReviewFilter" aria-label="Filtrar situação manual no Dealer">'+
+    options.map(o=>'<option value="'+o[0]+'"'+(dealerReviewFilter===o[0]?' selected':'')+'>'+o[1]+' ('+o[2]+')</option>').join('')+
+    '</select></label><span class="manual-review-count">'+shown+' de '+total+' exibidos</span></div>';
+}
+
+
 function updateAnalyzeState(){
   analyzeBtn.disabled=!(S.i.length>0 && S.d.length>0);
   if(analyzeBtn.disabled && !S.i.length && !S.d.length) $('message').textContent='';
@@ -130,6 +195,12 @@ function renderReadableAnalysis(r){
  const confirmed=all.filter(x=>['CONCILIADO','CONCILIADO_AGRUPADO'].includes(x.status));
  const review=all.filter(x=>['ANALISAR_CONCILIACAO','CONCILIADO_VALOR','ENCONTRADO_PARCIAL'].includes(x.status));
  const missing=all.filter(x=>x.status==='NAO_ENCONTRADO');
+ const reviewKeys=buildBankReviewKeys(all);
+ const manualFor=x=>manualStatus(reviewKeys.get(x));
+ const completedCount=missing.filter(x=>manualFor(x)==='concluido').length;
+ const pendingCount=missing.length-completedCount;
+ const visibleMissing=missing.filter(x=>dealerReviewFilter==='all'||manualFor(x)===dealerReviewFilter);
+ const reviewToolbar=manualDealerToolbar(missing.length,visibleMissing.length,pendingCount,completedCount);
  const dealerOnly=r.all.filter(x=>!x.itau.length&&x.dealer.length);
  const refs=x=>x.dealer.map(d=>`${d.note||d.title||d.parcel||d.id}${d.note&&d.parcel&&d.note!==d.parcel?` · parcela ${d.parcel}`:''} (${brl(d.value)})`).join(' + ');
  const names=x=>[...new Set(x.dealer.map(d=>d.name||d.payee).filter(Boolean))].join(' + ');
@@ -141,14 +212,14 @@ function renderReadableAnalysis(r){
      (x.reason||'Verificar comprovante, favorecido e títulos.');
    if(kind==='review'&&x.status==='CONCILIADO_VALOR')reason='Valor igual, mas o nome do favorecido não confirma o vínculo.';
    if(kind==='review'&&x.status==='ENCONTRADO_PARCIAL')reason=`Possível vínculo com diferença de ${brl(value-dealerValue)}; conferir antes de conciliar.`;
-   return `<tr><td><strong>${esc(x.itau.map(i=>i.name||i.payee).join(' + '))}</strong>${x.itau[0]?.taxId?`<small>CPF/CNPJ Itaú: ${esc(x.itau[0].taxId)}</small>`:''}</td><td class="money">${brl(value)}</td><td>${x.dealer.length?`<strong>${esc(names(x))}</strong><small>Título(s): ${esc(refs(x))} · Total ${brl(dealerValue)}</small>`:'—'}</td><td>${esc(reason)}</td></tr>`;
+   return `<tr><td><strong>${esc(x.itau.map(i=>i.name||i.payee).join(' + '))}</strong>${x.itau[0]?.taxId?`<small>CPF/CNPJ Itaú: ${esc(x.itau[0].taxId)}</small>`:''}</td><td class="money">${brl(value)}</td><td>${kind==='missing'?manualDealerSelect(x,reviewKeys.get(x)):x.dealer.length?`<strong>${esc(names(x))}</strong><small>Título(s): ${esc(refs(x))} · Total ${brl(dealerValue)}</small>`:'—'}</td><td>${esc(reason)}</td></tr>`;
  }).join(''):'<tr><td colspan="4">Nenhum pagamento nesta situação.</td></tr>';
- const section=(title,desc,items,kind)=>`<section class="analysis-panel ${kind}"><header><h2>${title} <span>${items.length}</span></h2></header><div class="analysis-scroll"><table><thead><tr><th>Pagamento no Itaú</th><th>Valor</th><th>Registro no Dealer</th><th>Por quê</th></tr></thead><tbody>${rows(items,kind)}</tbody></table></div></section>`;
- $('analysisSections').innerHTML=section('Pagamento no Itaú sem correspondência no Dealer','Nenhum título foi atribuído com segurança.',missing,'missing')+
+ const section=(title,desc,items,kind,toolbar='',total=items.length)=>`<section class="analysis-panel ${kind}"><header><h2>${title} <span>${total}</span></h2>${toolbar}</header><div class="analysis-scroll"><table><thead><tr><th>Pagamento no Itaú</th><th>Valor</th><th>Registro no Dealer</th><th>Por quê</th></tr></thead><tbody>${rows(items,kind)}</tbody></table></div></section>`;
+ $('analysisSections').innerHTML=section('Pagamento no Itaú sem correspondência no Dealer','Nenhum título foi atribuído com segurança.',visibleMissing,'missing',reviewToolbar,missing.length)+
   section('Consta no Itaú e no Dealer','Nome compatível e valor exato, individual ou somado.',confirmed,'confirmed')+
   section('Valor encontrado: revisar o vínculo','Nome divergente, valor repetido, composição ambígua ou diferença de valor.',review,'review')+
   `<details class="dealer-remaining"><summary>Ver ${dealerOnly.length} título(s) somente no Dealer</summary><div class="analysis-scroll"><table><thead><tr><th>Credor</th><th>Título</th><th>Valor</th></tr></thead><tbody>${dealerOnly.map(x=>x.dealer.map(d=>`<tr><td>${esc(d.name)}</td><td>${esc(d.title||d.parcel||d.note||d.id)}</td><td class="money">${brl(d.value)}</td></tr>`).join('')).join('')||'<tr><td colspan="3">Nenhum.</td></tr>'}</tbody></table></div></details>`+
-  '<p class="analysis-caveat">O CNPJ vem do Itaú; sem CNPJ correspondente no Dealer, ele não confirma sozinho a identidade. “Revisar” é uma sugestão, não uma baixa confirmada.</p>';
+  '<p class="analysis-caveat">Concluído/Pendente é uma marcação manual salva neste navegador. Não altera a conciliação automática nem realiza baixa no Dealer. O CNPJ vem do Itaú e não confirma sozinho a identidade no Dealer.</p>';
 }
 function render(){
  let r=S.r;if(!r)return;$('results').classList.remove('hidden');renderReadableAnalysis(r);
@@ -200,6 +271,23 @@ $('analyze').onclick=async()=>{
   $('message').className='success';$('message').textContent=`Conciliação concluída · ${S.r.conciliado.length+S.r.agrupado.length+S.r.valor.length} conciliados · ${S.r.parcial.length} parciais · ${S.r.analisar.length} para analisar.`;render();box.classList.add('hidden');
  }catch(e){$('message').className='error';$('message').textContent=e.message;box.classList.add('hidden')}finally{updateAnalyzeState()}
 };
+$('analysisSections').addEventListener('change',e=>{
+ const el=e.target;
+ if(el.id==='dealerReviewFilter'){
+  dealerReviewFilter=el.value;
+  if(S.r)renderReadableAnalysis(S.r);
+  return;
+ }
+ if(!el.matches('.manual-dealer-select'))return;
+ const key=el.getAttribute('data-review-key'),old=manualStatus(key);
+ if(!saveManualStatus(key,el.value)){
+  el.value=old;
+  $('message').className='error';
+  $('message').textContent='Não foi possível salvar a situação. Verifique o armazenamento do navegador.';
+  return;
+ }
+ if(S.r)renderReadableAnalysis(S.r);
+});
 $('search').oninput=render;
 $('statusFilter').onchange=render;
 $('clearFilters').onclick=()=>{$('search').value='';$('statusFilter').value='';render()};
