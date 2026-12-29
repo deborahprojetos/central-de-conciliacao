@@ -190,6 +190,8 @@ function statusCell(x){
  const note=groupNote(x);
  return `<strong title="${title}">${statusLabel(x.status)}</strong>${note?`<small>${esc(note)}</small>`:''}`;
 }
+let pgTab='';
+function pgNorm(v){return String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();}
 function renderReadableAnalysis(r){
  const all=r.all.filter(x=>x.itau.length);
  const confirmed=all.filter(x=>['CONCILIADO','CONCILIADO_AGRUPADO'].includes(x.status));
@@ -199,33 +201,56 @@ function renderReadableAnalysis(r){
  const manualFor=x=>manualStatus(reviewKeys.get(x));
  const completedCount=missing.filter(x=>manualFor(x)==='concluido').length;
  const pendingCount=missing.length-completedCount;
- const visibleMissing=missing.filter(x=>dealerReviewFilter==='all'||manualFor(x)===dealerReviewFilter);
- const reviewToolbar=manualDealerToolbar(missing.length,visibleMissing.length,pendingCount,completedCount);
- const dealerOnly=r.all.filter(x=>!x.itau.length&&x.dealer.length);
- const refs=x=>x.dealer.map(d=>`${d.note||d.title||d.parcel||d.id}${d.note&&d.parcel&&d.note!==d.parcel?` · parcela ${d.parcel}`:''} (${brl(d.value)})`).join(' + ');
+ const dealerOnly=r.all.filter(x=>!x.itau.length&&x.dealer.length).flatMap(x=>x.dealer);
+ const iv=x=>x.itau.reduce((s,i)=>s+i.value,0), dv=x=>x.dealer.reduce((s,d)=>s+d.value,0);
+ const sum=(l,f)=>l.reduce((s,x)=>s+f(x),0);
+ const refs=x=>x.dealer.map(d=>`${d.parcel||d.title||d.note||d.id} · ${brl(d.value)}`).join(' + ');
  const names=x=>[...new Set(x.dealer.map(d=>d.name||d.payee).filter(Boolean))].join(' + ');
- const rows=(items,kind)=>items.length?items.map(x=>{
-   const value=x.itau.reduce((sum,i)=>sum+i.value,0);
-   const dealerValue=x.dealer.reduce((sum,d)=>sum+d.value,0);
-   let reason=kind==='confirmed'?(x.dealer.length>1?`Soma de ${x.dealer.length} títulos do Dealer fecha o pagamento.`:'Favorecido e valor compatíveis.'):
-     kind==='missing'?(x.reason||'Pagamento sem vínculo confiável com títulos do Dealer.'):
-     (x.reason||'Verificar comprovante, favorecido e títulos.');
-   if(kind==='review'&&x.status==='CONCILIADO_VALOR')reason='Valor igual, mas o nome do favorecido não confirma o vínculo.';
-   if(kind==='review'&&x.status==='ENCONTRADO_PARCIAL')reason=`Possível vínculo com diferença de ${brl(value-dealerValue)}; conferir antes de conciliar.`;
-   return `<tr><td><strong>${esc(x.itau.map(i=>i.name||i.payee).join(' + '))}</strong>${x.itau[0]?.taxId?`<small>CPF/CNPJ Itaú: ${esc(x.itau[0].taxId)}</small>`:''}</td><td class="money">${brl(value)}</td><td>${kind==='missing'?manualDealerSelect(x,reviewKeys.get(x)):x.dealer.length?`<strong>${esc(names(x))}</strong><small>Título(s): ${esc(refs(x))} · Total ${brl(dealerValue)}</small>`:'—'}</td><td>${esc(reason)}</td></tr>`;
- }).join(''):'<tr><td colspan="4">Nenhum pagamento nesta situação.</td></tr>';
- const section=(title,desc,items,kind,toolbar='',total=items.length)=>{
-  const content=`<div class="analysis-scroll"><table><thead><tr><th>Pagamento no Itaú</th><th>Valor</th><th>Registro no Dealer</th><th>Por quê</th></tr></thead><tbody>${rows(items,kind)}</tbody></table></div>`;
-  if(kind==='missing')return `<section class="analysis-panel missing"><header><h2>${title} <span>${total}</span></h2>${toolbar}</header>${content}</section>`;
-  // Painéis secundários iniciam fechados e preservam o estado quando filtros rerenderizam.
-  const wasOpen=!!document.querySelector('#analysisSections details.analysis-panel[data-analysis-panel="'+kind+'"][open]');
-  return `<details class="analysis-panel ${kind}" data-analysis-panel="${kind}"${wasOpen?' open':''}><summary class="analysis-panel-summary"><span class="analysis-panel-heading">${title} <span class="analysis-panel-count">${total}</span></span></summary>${content}</details>`;
+ const tabs=[
+  {id:'missing',label:'Sem correspondência no Dealer',items:missing,value:sum(missing,iv),sub:missing.length?`${pendingCount} pendente${pendingCount===1?'':'s'} · ${completedCount} concluído${completedCount===1?'':'s'}`:'Nenhum pagamento',tone:'bad'},
+  {id:'review',label:'Revisar vínculo',items:review,value:sum(review,iv),sub:'Valor encontrado, nome ou composição a conferir',tone:'warn'},
+  {id:'confirmed',label:'Conciliados',items:confirmed,value:sum(confirmed,iv),sub:`${confirmed.filter(x=>x.dealer.length>1).length} agrupados`,tone:'ok'},
+  {id:'dealer',label:'Só no Dealer',items:dealerOnly,value:sum(dealerOnly,d=>d.value),sub:'Títulos sem pagamento no extrato',tone:'muted'}
+ ];
+ if(!tabs.some(t=>t.id===pgTab)&&pgTab!=='tech')pgTab=(tabs.find(t=>t.items.length)||tabs[2]).id;
+ $('pgTabs').innerHTML=tabs.map(t=>`<button type="button" role="tab" class="pg-tab tone-${t.tone}${pgTab===t.id?' is-on':''}" data-tab="${t.id}" aria-selected="${pgTab===t.id}"><span class="pg-tab-top"><span class="pg-tab-label">${esc(t.label)}</span><span class="pg-tab-count">${t.items.length}</span></span><strong>${brl(t.value)}</strong><small>${esc(t.sub)}</small></button>`).join('')+
+  `<button type="button" role="tab" class="pg-tab pg-tab-tech${pgTab==='tech'?' is-on':''}" data-tab="tech" aria-selected="${pgTab==='tech'}"><span class="pg-tab-top"><span class="pg-tab-label">Tabela completa</span></span><small>Todos os status e filtros técnicos</small></button>`;
+ const tech=pgTab==='tech';
+ $('techPanel').hidden=!tech; $('analysisSections').hidden=tech; $('pgToolbar').hidden=tech;
+ $('pgCaveat').textContent=pgTab==='missing'?'Pendente/Concluído é uma marcação manual salva neste navegador. Não altera a conciliação automática nem faz baixa no Dealer.':
+  pgTab==='review'?'“Revisar” é uma sugestão: o valor bate, mas o favorecido ou a composição não confirmam o vínculo sozinhos. O CNPJ vem do Itaú e não existe no Dealer.':'';
+ if(tech){$('pgFilterSlot').innerHTML='';return;}
+ const q=pgNorm($('pgSearch').value.trim());
+ const hay=x=>pgTab==='dealer'?pgNorm([x.name,x.parcel,x.title,x.note,brl(x.value)].join(' ')):pgNorm([...x.itau.map(i=>[i.name,i.payee,i.taxId,brl(i.value)].join(' ')),...x.dealer.map(d=>[d.name,d.parcel,d.title,d.note,brl(d.value)].join(' '))].join(' '));
+ const tab=tabs.find(t=>t.id===pgTab);
+ let items=tab.items.filter(x=>!q||hay(x).includes(q));
+ if(pgTab==='missing'){
+  items=items.filter(x=>dealerReviewFilter==='all'||manualFor(x)===dealerReviewFilter);
+  const opts=[['all','Todos',missing.length],['pendente','Pendentes',pendingCount],['concluido','Concluídos',completedCount]];
+  $('pgFilterSlot').innerHTML=`<span class="pg-seg" role="group" aria-label="Situação no Dealer">${opts.map(o=>`<button type="button" data-review-filter="${o[0]}" class="${dealerReviewFilter===o[0]?'is-on':''}">${o[1]} <b>${o[2]}</b></button>`).join('')}</span>`;
+ } else $('pgFilterSlot').innerHTML='';
+ const reasonOf=x=>{
+  if(pgTab==='confirmed')return x.dealer.length>1?`Soma de ${x.dealer.length} títulos fecha o pagamento`:'Favorecido e valor compatíveis';
+  if(x.status==='CONCILIADO_VALOR')return 'Valor igual; o nome do favorecido não confirma o vínculo';
+  if(x.status==='ENCONTRADO_PARCIAL')return `Diferença de ${brl(iv(x)-dv(x))}; conferir antes de conciliar`;
+  return x.reason||'Sem correspondência segura no Dealer';
  };
- $('analysisSections').innerHTML=section('Pagamento no Itaú sem correspondência no Dealer','Nenhum título foi atribuído com segurança.',visibleMissing,'missing',reviewToolbar,missing.length)+
-  section('Consta no Itaú e no Dealer','Nome compatível e valor exato, individual ou somado.',confirmed,'confirmed')+
-  section('Valor encontrado: revisar o vínculo','Nome divergente, valor repetido, composição ambígua ou diferença de valor.',review,'review')+
-  `<details class="dealer-remaining"><summary>Ver ${dealerOnly.length} título(s) somente no Dealer</summary><div class="analysis-scroll"><table><thead><tr><th>Credor</th><th>Título</th><th>Valor</th></tr></thead><tbody>${dealerOnly.map(x=>x.dealer.map(d=>`<tr><td>${esc(d.name)}</td><td>${esc(d.title||d.parcel||d.note||d.id)}</td><td class="money">${brl(d.value)}</td></tr>`).join('')).join('')||'<tr><td colspan="3">Nenhum.</td></tr>'}</tbody></table></div></details>`+
-  '<p class="analysis-caveat">Concluído/Pendente é uma marcação manual salva neste navegador. Não altera a conciliação automática nem realiza baixa no Dealer. O CNPJ vem do Itaú e não confirma sozinho a identidade no Dealer.</p>';
+ const fmtDoc=v=>{const d=String(v||'').replace(/\D/g,'');return d.length===14?d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,'$1.$2.$3/$4-$5'):d.length===11?d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/,'$1.$2.$3-$4'):String(v||'');};
+ const bankCell=x=>`<strong>${esc(x.itau.map(i=>i.name||i.payee).join(' + '))}</strong>${x.itau[0]?.taxId?`<small>${esc(fmtDoc(x.itau[0].taxId))}</small>`:''}`;
+ const dealerCell=x=>x.dealer.length?`<span class="pg-dealer">${esc(names(x))}</span><small>${esc(refs(x))}</small>`:'<span class="muted">—</span>';
+ let head,body,foot;
+ if(pgTab==='dealer'){
+  head='<tr><th>Credor</th><th>Título</th><th class="num">Valor</th></tr>';
+  body=items.map(d=>`<tr><td><strong>${esc(d.name)}</strong></td><td>${esc(d.parcel||d.title||d.note||d.id)}</td><td class="num">${brl(d.value)}</td></tr>`).join('');
+  foot=`<tr><td>Total · ${items.length}</td><td></td><td class="num">${brl(sum(items,d=>d.value))}</td></tr>`;
+ }else{
+  const third=pgTab==='missing'?'Situação no Dealer':'Título(s) no Dealer';
+  head=`<tr><th class="c-bank">Pagamento no Itaú</th><th class="num c-val">Valor Itaú</th><th class="c-dealer">${third}</th><th class="c-why">Motivo</th></tr>`;
+  body=items.map(x=>`<tr><td>${bankCell(x)}</td><td class="num">${brl(iv(x))}${pgTab!=='missing'&&Math.abs(iv(x)-dv(x))>.01?`<small class="pg-diff">Dealer ${brl(dv(x))}</small>`:''}</td><td>${pgTab==='missing'?manualDealerSelect(x,reviewKeys.get(x)):dealerCell(x)}</td><td class="pg-why">${esc(reasonOf(x))}</td></tr>`).join('');
+  foot=`<tr><td>Total · ${items.length}</td><td class="num">${brl(sum(items,iv))}</td><td>${pgTab==='missing'?'':brl(sum(items,dv))}</td><td></td></tr>`;
+ }
+ $('pgCount').textContent=items.length===tab.items.length?`${items.length} ${items.length===1?'linha':'linhas'}`:`${items.length} de ${tab.items.length}`;
+ $('analysisSections').innerHTML=`<div class="pg-table-wrap"><table class="pg-table pg-${pgTab}"><thead>${head}</thead><tbody>${body||`<tr><td colspan="4" class="pg-empty">${q?'Nada encontrado para a busca.':'Nenhum item nesta situação.'}</td></tr>`}</tbody>${items.length?`<tfoot>${foot}</tfoot>`:''}</table></div>`;
 }
 function render(){
  let r=S.r;if(!r)return;$('results').classList.remove('hidden');renderReadableAnalysis(r);
@@ -277,7 +302,7 @@ $('analyze').onclick=async()=>{
   $('message').className='';$('message').textContent='';render();box.classList.add('hidden');
  }catch(e){$('message').className='error';$('message').textContent=e.message;box.classList.add('hidden')}finally{updateAnalyzeState()}
 };
-$('analysisSections').addEventListener('change',e=>{
+$('results').addEventListener('change',e=>{
  const el=e.target;
  if(el.id==='dealerReviewFilter'){
   dealerReviewFilter=el.value;
@@ -294,6 +319,9 @@ $('analysisSections').addEventListener('change',e=>{
  }
  if(S.r)renderReadableAnalysis(S.r);
 });
+$('pgTabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b||!S.r)return;pgTab=b.getAttribute('data-tab');renderReadableAnalysis(S.r);});
+$('pgToolbar').addEventListener('click',e=>{const b=e.target.closest('[data-review-filter]');if(!b||!S.r)return;dealerReviewFilter=b.getAttribute('data-review-filter');renderReadableAnalysis(S.r);});
+$('pgSearch').addEventListener('input',()=>{if(S.r)renderReadableAnalysis(S.r);});
 $('search').oninput=render;
 $('statusFilter').onchange=render;
 $('clearFilters').onclick=()=>{$('search').value='';$('statusFilter').value='';render()};

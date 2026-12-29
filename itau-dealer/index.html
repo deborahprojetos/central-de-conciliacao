@@ -56,6 +56,30 @@
   .cobranca-table .empty-ok { color: var(--green); }
   @media(max-width: 700px) { .cobranca-summary { grid-template-columns: 1fr; } .cobranca-table .table-toolbar { align-items: stretch; } }
 </style>
+
+<style>
+  /* V1.1 · UX: entradas numa linha só, ação ao lado, menos altura vazia. */
+  .cob-row{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) 190px!important;gap:12px!important;align-items:stretch}
+  .cob-row .input-card{display:flex;flex-direction:column;padding:12px 14px!important}
+  .cob-row .step{margin-bottom:8px!important}
+  .cob-row .step span{width:24px;height:24px;font-size:12px!important}
+  .cob-row .step h3{font-size:14px!important}
+  .cob-row .cobranca-upload{height:auto!important;flex:1;min-height:92px;padding:10px 14px!important;display:grid!important;grid-template-columns:auto minmax(0,1fr);column-gap:12px!important;row-gap:2px!important;align-content:center;justify-content:stretch!important;text-align:left}
+  .cob-row .cobranca-upload svg{grid-row:1/3}
+  .cob-row .cobranca-upload svg{flex:0 0 auto}
+  .cob-row .cobranca-upload strong{font-size:13px}
+  .cob-row .cobranca-upload span{display:block;font-size:12px}
+  .cob-row #dealerText{flex:1;min-height:92px!important;height:auto!important;resize:vertical}
+  .cob-go{display:flex;flex-direction:column;justify-content:center;gap:8px}
+  .cob-go #analyzeBtn{width:100%;min-height:46px}
+  .cob-go .main-message{font-size:12px;color:var(--muted);line-height:1.4}
+  .cob-go .main-message:empty{display:none}
+  .cob-empty{display:flex;flex-direction:column;gap:4px;align-items:center;text-align:center;margin-top:12px;padding:36px 16px;border:1px dashed #d5dde8;border-radius:12px;color:#586780;background:#fff}
+  .cob-empty strong{color:#111d3b}
+  main:has(#results:not(.hidden)) .cob-empty, .cob-empty.hidden{display:none}
+  @media(max-width:1180px){.cob-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important}.cob-go{grid-column:1/-1;flex-direction:row;align-items:center}.cob-go #analyzeBtn{width:auto;min-height:40px}}
+  @media(max-width:700px){.cob-row{grid-template-columns:minmax(0,1fr)!important}}
+</style>
 <link rel="stylesheet" href="../central-design.css?v=20261229-neutral-borders-v2">
 </head>
 <body>
@@ -63,7 +87,7 @@
 
   <main class="container" data-company-filter>
 
-    <section class="input-grid cobranca-inputs">
+    <section class="input-grid cobranca-inputs cob-row">
       <article class="card input-card">
         <div class="step"><span>1</span><div><h3>Relatório de cobrança do Itaú</h3></div></div>
         <label class="drop-zone cobranca-upload" for="itauFile">
@@ -80,13 +104,14 @@
         <textarea id="dealerText" spellcheck="false" aria-label="Relação de movimentos do Dealer" placeholder="Cole aqui a relação de movimentos do Dealer (Ctrl + V)."></textarea>
         <div id="dealerStatus" class="status-line muted" role="status" aria-live="polite"></div>
       </article>
-    </section>
-
-    <section class="action-row">
+    <div class="cob-go">
       <button id="analyzeBtn" class="btn btn-primary" type="button">Analisar conciliação</button>
       <span id="mainMessage" class="main-message"></span>
-    </section>
+    </div></section>
 
+    
+
+    <section id="cobEmpty" class="cob-empty"><strong>O resultado aparece aqui</strong><span>Selecione o PDF de cobrança do Itaú, cole os movimentos do Dealer e clique em Analisar conciliação.</span></section>
     <section id="results" class="results hidden">
       <div class="summary-grid cobranca-summary">
         <article class="summary-card"><span>Recebidos no Itaú</span><strong id="kpiItauTotal">R$ 0,00</strong><small id="kpiOkSub" class="receipt-sub">0 títulos conciliados</small></article>

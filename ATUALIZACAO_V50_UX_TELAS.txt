@@ -1,0 +1,28 @@
+V50 · UX DAS TELAS DE CONCILIAÇÃO (somente visual e navegação; regras de conciliação inalteradas)
+
+Análise de pagamentos (itau-mvp · app 49.0-ux)
+- As quatro situações viram abas com contagem e total: Sem correspondência no Dealer, Revisar vínculo,
+  Conciliados, Só no Dealer. A tabela técnica completa virou a 5ª aba.
+- Uma tabela por vez, colunas fixas, "Motivo" quebra linha (sem rolagem lateral), totais no rodapé.
+- Busca única (favorecido, CNPJ, título ou valor) e filtro Todos/Pendentes/Concluídos em botões.
+- Marcação Pendente/Concluído preservada (mesma chave no navegador). CNPJ/CPF formatado.
+- No celular, cada linha vira um bloco legível.
+
+Conciliação Banco Util (difal · app 1.1-ux)
+- Planilha, período, exportação e backup numa barra só (backup/restaurar/limpar no menu "Backup").
+- Lista de datas à esquerda com situação de cada dia (A conferir / N pendentes / OK) e progresso.
+- Área da data: resumo em cards (Conferidos, Divergência, Pendentes no Dealer, Dealer sem Banco Util);
+  clicar no card filtra as diferenças. Campo de colar o Dealer abre sozinho quando a data ainda não foi
+  conferida e fica recolhido ("Reanalisar") depois da análise.
+- Mesmo armazenamento (difal_conciliacao_final_1_0 por empresa): análises já salvas continuam valendo.
+
+Conciliação Cobrança (itau-dealer)
+- PDF, movimentos do Dealer e botão Analisar na mesma linha; aviso de onde o resultado aparece.
+
+Extrato do mês (extrato · styles 1.1-ux)
+- Tabela cabe na largura da tela (Status e Responsável visíveis), linhas mais baixas,
+  rolagem só no corpo da tabela com cabeçalho e totais sempre visíveis.
+
+_headers: sem cache para /itau-mvp/*, /difal/*, /itau-dealer/*, /extrato/*.
+Testado no navegador (desktop 1440 px e celular 390 px) com EXTRATO_VEICULOS.xlsx × RFN006 TOTAIS PAGOS
+(7 / 24 / 45 / 16 — mesmos números da versão anterior) e com uma planilha Banco Util de teste.

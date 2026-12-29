@@ -14,3 +14,15 @@
 
 /cielo-dealer/*
   Cache-Control: no-cache, no-store, must-revalidate
+
+/itau-mvp/*
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/difal/*
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/itau-dealer/*
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/extrato/*
+  Cache-Control: no-cache, no-store, must-revalidate

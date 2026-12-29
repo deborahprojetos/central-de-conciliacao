@@ -171,3 +171,29 @@ main.ex-main { width: 100% !important; margin: 0 !important; padding: 18px 0 40p
 .ex-table tbody td.chk, .ex-table tbody .ex-chk, .ex-table tbody select { -webkit-user-select: none; user-select: none; }
 .ex-table tbody select { cursor: default; }
 .ex-table tbody input { -webkit-user-select: text; user-select: text; }
+
+/* ============ V1.1 · UX: tabela cabe na tela, rolagem só no corpo, totais e cabeçalho sempre visíveis ============ */
+html.cf-shell .ex-main .ex-card{margin-bottom:12px}
+html.cf-shell .ex-main .fd-card .monthly-toolbar{margin-top:10px}
+html.cf-shell .ex-main .ex-totals{grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-top:10px}
+html.cf-shell .ex-main .ex-total{padding:10px 12px}
+html.cf-shell .ex-main .ex-card-head h2{margin:0}
+html.cf-shell .ex-main .ex-toolbar{gap:10px;margin-bottom:10px;align-items:flex-end}
+html.cf-shell .ex-main .ex-field select,html.cf-shell .ex-main .ex-field input{height:36px}
+html.cf-shell .ex-main .ex-counts{margin-left:auto}
+html.cf-shell .ex-main .ex-table-wrap{max-height:calc(100vh - 230px);min-height:260px;overflow:auto}
+html.cf-shell .ex-main .ex-table{table-layout:auto}
+html.cf-shell .ex-main .ex-table th{padding:8px 10px}
+html.cf-shell .ex-main .ex-table td{padding:6px 10px;line-height:1.35!important}
+html.cf-shell .ex-main .ex-table .desc,html.cf-shell .ex-main .ex-table td.party{min-width:0;max-width:300px}
+html.cf-shell .ex-main .ex-table td.party small,html.cf-shell .ex-main .ex-table td.desc small{overflow-wrap:anywhere}
+html.cf-shell .ex-main .ex-table td.chk{width:40px}
+html.cf-shell .ex-main .ex-status{min-width:0;width:122px;min-height:30px}
+html.cf-shell .ex-main .ex-resp{width:130px;min-height:30px}
+html.cf-shell .ex-main .ex-table tfoot td{position:sticky;bottom:0;z-index:1;border-top:1px solid var(--ex-line)}
+html.cf-shell .ex-main .ex-table tbody tr:hover td{background:#f7f9fc}
+html.cf-shell .ex-main .ex-table tr.st-pend:hover td{background:var(--ex-pend-soft)}
+html.cf-shell .ex-main .ex-table tr.st-ana:hover td{background:var(--ex-ana-soft)}
+html.cf-shell .ex-main .ex-foot{margin-top:8px}
+@media(max-width:1366px){html.cf-shell .ex-main .ex-table .desc,html.cf-shell .ex-main .ex-table td.party{max-width:220px}}
+@media(max-width:960px){html.cf-shell .ex-main .ex-table-wrap{max-height:none}html.cf-shell .ex-main .ex-counts{margin-left:0}}

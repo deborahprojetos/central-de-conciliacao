@@ -208,6 +208,15 @@
   }
 
   function renderBankMeta() {
+    const emptyBox = document.getElementById('bu-empty');
+    if (emptyBox) emptyBox.classList.toggle('hidden', state.bankRows.length > 0);
+    const info = document.getElementById('bankInfo');
+    if (info) {
+      const dates = getUniqueDates();
+      info.textContent = state.bankRows.length
+        ? `${state.bankFileName || 'Planilha'} · ${formatPeriod(dates)} · ${formatInteger(state.bankRows.length)} pagamentos${state.importedAt ? ' · importada em ' + formatDateTime(state.importedAt) : ''}`
+        : 'Selecionar a planilha do período';
+    }
     if (!state.bankRows.length) {
       els.bankOriginNotice.classList.add('hidden');
       setBadge(els.bankStatusBadge, 'Sem arquivo', 'neutral');
@@ -216,17 +225,17 @@
 
     els.bankOriginNotice.classList.remove('hidden');
     if (bankRuntimeSource === 'imported') {
-      setBadge(els.bankOriginBadge, 'PLANILHA CARREGADA AGORA', 'success');
+      setBadge(els.bankOriginBadge, 'Carregada agora', 'success');
       els.bankOriginText.textContent = '';
     } else if (bankRuntimeSource === 'backup') {
-      setBadge(els.bankOriginBadge, 'BACKUP RESTAURADO', 'warning');
+      setBadge(els.bankOriginBadge, 'Backup restaurado', 'warning');
       els.bankOriginText.textContent = '';
     } else {
-      setBadge(els.bankOriginBadge, 'BASE RESTAURADA DO NAVEGADOR', 'neutral');
+      setBadge(els.bankOriginBadge, 'Salva no navegador', 'neutral');
       els.bankOriginText.textContent = '';
     }
 
-    setBadge(els.bankStatusBadge, bankRuntimeSource === 'restored' ? 'Base restaurada' : 'Base carregada', bankRuntimeSource === 'restored' ? 'neutral' : 'success');
+    els.bankStatusBadge.className = 'badge hidden';
   }
 
   function updateDealerPreview() {
@@ -323,23 +332,54 @@
   }
 
   function statusChip(status) {
-    if (status === 'DEALER') return '<span class="status-chip dealer">DEALER</span>';
-    if (status === 'DIVERGENCIA' || status === 'DIVERGÊNCIA') return '<span class="status-chip divergence">DIVERGÊNCIA</span>';
+    if (status === 'DEALER') return '<span class="status-chip dealer">Pendente no Dealer</span>';
+    if (status === 'DIVERGENCIA' || status === 'DIVERGÊNCIA') return '<span class="status-chip divergence">Divergência</span>';
     if (status === 'OK') return '<span class="status-chip ok">OK</span>';
     return '<span class="status-chip pending">NÃO ANALISADO</span>';
+  }
+
+  function renderDayHeader(date, analysis) {
+    const dayTitle = document.getElementById('dayTitle'), daySub = document.getElementById('daySub'), dayStatus = document.getElementById('dayStatus');
+    if (!dayTitle) return;
+    const bankRows = state.bankRows.filter((r) => r.date === date);
+    const total = bankRows.reduce((sum, r) => sum + (r.valueCents || 0), 0);
+    dayTitle.textContent = date ? `Conferência de ${date}` : '—';
+    daySub.textContent = date ? `${formatInteger(bankRows.length)} documento${bankRows.length === 1 ? '' : 's'} no Banco Util · ${Core.formatMoney(total)}` : '';
+    if (!analysis) dayStatus.innerHTML = '<span class="bu-dot pending">A conferir</span>';
+    else {
+      const s = analysis.summary, pend = s.missingCount + s.divergenceCount + s.extraDealerCount;
+      dayStatus.innerHTML = pend ? `<span class="bu-dot bad">${formatInteger(pend)} pendente${pend === 1 ? '' : 's'}</span>` : '<span class="bu-dot ok">Tudo conferido</span>';
+    }
+    const block = document.getElementById('dealerBlock'), sumText = document.getElementById('dealerSummaryText');
+    const blockKey = date + '|' + (analysis ? analysis.analyzedAt : '');
+    if (block && block.dataset.key !== blockKey) { block.open = !analysis; block.dataset.key = blockKey; }
+    if (sumText) sumText.textContent = analysis ? 'Reanalisar com uma nova relação do Dealer' : 'Colar a relação do Dealer desta data';
+    Array.prototype.forEach.call(els.historyBody.querySelectorAll('tr[data-date]'), (tr) => tr.classList.toggle('is-selected', tr.dataset.date === date));
+  }
+
+  function renderCards(analysis) {
+    const s = analysis.summary, set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    const sumBy = (st) => analysis.results.filter((r) => r.status === st).reduce((a, r) => a + (r.bankValueCents || 0), 0);
+    set('cOk', formatInteger(s.exactCount)); set('cOkV', Core.formatMoney(sumBy('OK')));
+    set('cDiv', formatInteger(s.divergenceCount)); set('cDivV', s.divergenceCount ? 'Diferença ' + Core.formatMoney(s.divergenceNetCents) : '—');
+    set('cDealer', formatInteger(s.missingCount)); set('cDealerV', s.missingCount ? Core.formatMoney(s.missingTotalCents) : '—');
+    set('cExtra', formatInteger(s.extraDealerCount)); set('cExtraV', s.extraDealerCount ? Core.formatMoney((analysis.extras || []).reduce((a, r) => a + (r.dealerValueCents || 0), 0)) : '—');
+    document.querySelectorAll('.bu-card[data-filter]').forEach((c) => c.classList.toggle('is-on', c.dataset.filter === activeFilter && c.dataset.card !== 'ok'));
   }
 
   function renderCurrentAnalysis() {
     const date = els.analysisDate.value || state.lastDate;
     const analysis = currentAnalysis && currentAnalysis.date === date ? currentAnalysis : analysisForDate(date);
     els.deleteDateBtn.classList.toggle('hidden', !analysis);
+    renderDayHeader(date, analysis);
 
     if (!analysis) { els.resultSection.classList.add('hidden'); currentAnalysis = null; return; }
     currentAnalysis = analysis;
     els.resultSection.classList.remove('hidden');
     els.resultDate.textContent = analysis.date;
-    els.resultTimestamp.textContent = `Última análise: ${formatDateTime(analysis.analyzedAt)}${analysis.dealerConfirmedEmpty ? ' • Dealer confirmado vazio' : ''}`;
+    els.resultTimestamp.textContent = `Analisado em ${formatDateTime(analysis.analyzedAt)}${analysis.dealerConfirmedEmpty ? ' · Dealer confirmado sem lançamentos' : ''} · ${formatInteger(analysis.summary.dealerCount)} linhas do Dealer (${Core.formatMoney(analysis.summary.dealerTotalCents)})`;
     els.copyMissingBtn.disabled = !analysis.results.some((r) => r.status === 'DEALER');
+    renderCards(analysis);
     renderDifferences();
   }
 
@@ -358,12 +398,12 @@
       dealerTotal += row.dealerValueCents || 0;
       if (row.differenceCents !== null) differenceTotal += row.differenceCents || 0;
       const tr = document.createElement('tr');
-      tr.innerHTML = `<td>${escapeHtml(row.date)}</td><td><strong>${escapeHtml(row.document)}</strong></td><td class="right">${Core.formatMoney(row.bankValueCents)}</td><td class="right">${Core.formatMoney(row.dealerValueCents)}</td><td class="right">${row.differenceCents === null ? '—' : Core.formatMoney(row.differenceCents)}</td><td>${statusChip(row.status)}</td>`;
+      tr.innerHTML = `<td><strong>${escapeHtml(row.document)}</strong></td><td class="right">${Core.formatMoney(row.bankValueCents)}</td><td class="right">${Core.formatMoney(row.dealerValueCents)}</td><td class="right">${row.differenceCents === null ? '—' : Core.formatMoney(row.differenceCents)}</td><td>${statusChip(row.status)}</td>`;
       els.differencesBody.appendChild(tr);
     });
 
     if (rows.length) {
-      els.differencesFoot.innerHTML = `<tr><td colspan="2">Total exibido</td><td class="right">${Core.formatMoney(bankTotal)}</td><td class="right">${Core.formatMoney(dealerTotal)}</td><td class="right">${Core.formatMoney(differenceTotal)}</td><td>${formatInteger(rows.length)} registro(s)</td></tr>`;
+      els.differencesFoot.innerHTML = `<tr><td>Total · ${formatInteger(rows.length)}</td><td class="right">${Core.formatMoney(bankTotal)}</td><td class="right">${Core.formatMoney(dealerTotal)}</td><td class="right">${Core.formatMoney(differenceTotal)}</td><td></td></tr>`;
     }
   }
 
@@ -372,24 +412,29 @@
     els.historySection.classList.toggle('hidden', dates.length === 0);
     els.historyBody.innerHTML = '';
 
+    const selected = els.analysisDate.value || state.lastDate;
     dates.forEach((date) => {
       const bankRows = state.bankRows.filter((r) => r.date === date);
       const bankTotal = bankRows.reduce((sum, r) => sum + (r.valueCents || 0), 0);
       const analysis = state.analyses[date];
       const tr = document.createElement('tr');
-      tr.dataset.date = date; tr.className = 'history-row-clickable';
-      if (analysis) {
-        const hasPending = analysis.summary.missingCount || analysis.summary.divergenceCount || analysis.summary.extraDealerCount;
-        tr.innerHTML = `<td><strong>${date}</strong></td><td class="right">${formatInteger(bankRows.length)}</td><td class="right">${Core.formatMoney(bankTotal)}</td><td class="right">${formatInteger(analysis.summary.exactCount)}</td><td class="right">${formatInteger(analysis.summary.divergenceCount)}</td><td class="right">${formatInteger(analysis.summary.missingCount)}</td><td>${hasPending ? '<span class="status-chip divergence">COM PENDÊNCIAS</span>' : statusChip('OK')}</td>`;
-      } else {
-        tr.innerHTML = `<td><strong>${date}</strong></td><td class="right">${formatInteger(bankRows.length)}</td><td class="right">${Core.formatMoney(bankTotal)}</td><td class="right">—</td><td class="right">—</td><td class="right">—</td><td>${statusChip('PENDING')}</td>`;
+      tr.dataset.date = date;
+      tr.className = 'history-row-clickable' + (date === selected ? ' is-selected' : '');
+      tr.tabIndex = 0;
+      let chip;
+      if (!analysis) chip = '<span class="bu-dot pending">A conferir</span>';
+      else {
+        const s = analysis.summary;
+        const pend = s.missingCount + s.divergenceCount + s.extraDealerCount;
+        chip = pend ? `<span class="bu-dot bad">${formatInteger(pend)} pendente${pend === 1 ? '' : 's'}</span>` : '<span class="bu-dot ok">OK</span>';
       }
+      tr.innerHTML = `<td><strong>${date}</strong><small>${formatInteger(bankRows.length)} doc${bankRows.length === 1 ? '' : 's'} · ${Core.formatMoney(bankTotal)}</small></td><td class="right">${chip}</td>`;
       els.historyBody.appendChild(tr);
     });
 
     const analyzed = dates.filter((d) => Boolean(state.analyses[d])).length;
     const percent = dates.length ? Math.round((analyzed / dates.length) * 100) : 0;
-    els.progressText.textContent = `${analyzed} de ${dates.length} data${dates.length === 1 ? '' : 's'} analisada${analyzed === 1 ? '' : 's'}`;
+    els.progressText.textContent = `${analyzed} de ${dates.length} conferida${dates.length === 1 ? '' : 's'}`;
     els.progressPercent.textContent = `${percent}%`;
     els.progressBar.style.width = `${percent}%`;
   }
@@ -523,14 +568,25 @@
   els.restoreInput.addEventListener('change', (e) => { const file = e.target.files && e.target.files[0]; if (file) restoreBackup(file); });
   els.resetBtn.addEventListener('click', resetAll);
 
-  document.querySelectorAll('.pill').forEach((button) => button.addEventListener('click', () => {
-    document.querySelectorAll('.pill').forEach((b) => b.classList.remove('active')); button.classList.add('active'); activeFilter = button.dataset.filter; renderDifferences();
-  }));
+  function setFilter(filter) {
+    activeFilter = filter;
+    document.querySelectorAll('.pill').forEach((b) => b.classList.toggle('active', b.dataset.filter === filter));
+    document.querySelectorAll('.bu-card[data-filter]').forEach((c) => c.classList.toggle('is-on', c.dataset.filter === filter && c.dataset.card !== 'ok'));
+    renderDifferences();
+  }
+  document.querySelectorAll('.pill').forEach((button) => button.addEventListener('click', () => setFilter(button.dataset.filter)));
+  document.querySelectorAll('.bu-card[data-filter]').forEach((card) => card.addEventListener('click', () => setFilter(card.classList.contains('is-on') ? 'ALL' : card.dataset.filter)));
+  document.querySelectorAll('.bu-more-menu button, .bu-more-menu label').forEach((el) => el.addEventListener('click', () => { const d = el.closest('details'); if (d) setTimeout(() => { d.open = false; }, 0); }));
 
   els.historyBody.addEventListener('click', (event) => {
     const row = event.target.closest('tr[data-date]'); if (!row) return;
     const date = row.dataset.date; els.analysisDate.value = date; state.lastDate = date; saveState(); currentAnalysis = state.analyses[date] || null;
-    els.dealerText.value = ''; els.emptyDealerCheck.checked = false; updateDealerPreview(); renderCurrentAnalysis(); document.querySelector('#dealer-title').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    els.dealerText.value = ''; els.emptyDealerCheck.checked = false; updateDealerPreview(); renderCurrentAnalysis();
+    if (window.innerWidth < 961) document.querySelector('#dealer-title').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  els.historyBody.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    const row = event.target.closest('tr[data-date]'); if (!row) return; event.preventDefault(); row.click();
   });
 
   renderAll();
