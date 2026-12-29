@@ -86,7 +86,6 @@
       return '<tr><td>' + esc(r[0]) + '</td><td class="num">' + esc(r[1]) + '</td></tr>';
     }).join('') + '</tbody>';
   }
-  function chk(ok, text) { return '<span class="chk' + (ok ? '' : ' bad') + '">' + (ok ? '✓ ' : '! ') + esc(text) + '</span>'; }
 
   function render() {
     var s = result.summary, s1 = s.step1, s2 = s.step2, b = s.bridge, cs = s.cieloSide, D = result.dealer.rows;
@@ -109,12 +108,9 @@
     $('bSum').innerHTML = 'Soma ' + money(b.explSum.valor) + ' · saldo ' + money(b.explSum.saldo) +
       (zero ? ' &nbsp;<span class="chk">✓ resíduo R$ 0,00</span>' : ' &nbsp;<span class="chk bad">! resíduo ' + money(b.residual.valor) + '</span>');
 
-    // Conferências
+    // Conferências mantidas nos detalhes técnicos, sem a faixa de indicadores do resumo.
     var totOk = s1.cieloTotal && s1.cieloTotal.gross != null ? (s1.cieloTotal.gross === s1.cieloGross && (s1.cieloTotal.net == null || s1.cieloTotal.net === s1.cieloNet)) : null;
     var urOk = s2.urClosed === s2.urWithCession;
-    $('checks').innerHTML = (totOk === null ? '' : chk(totOk, totOk ? 'Cielo = totalizador' : 'Cielo ≠ totalizador')) +
-      (s2.urWithCession ? chk(urOk, s2.urClosed + '/' + s2.urWithCession + ' URs cedidas fecham') : '') +
-      chk(zero, zero ? 'Diferença classificada por status' : 'Resíduo ' + money(b.residual.valor));
 
     // Indicadores do painel
     var conc = D.filter(function (d) { return b.conc.statuses.indexOf(d.status) !== -1; });
