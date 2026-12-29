@@ -78,20 +78,36 @@ details.analysis-panel > summary.analysis-panel-summary:focus-visible{outline:2p
 
 /* V49.0 · UX: situações como abas com contagem e total, uma tabela por vez, sem rolagem lateral. */
 #results{margin-top:4px}
-.pg-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,.75fr);gap:10px;margin:14px 0 12px}
-.pg-tab{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;padding:12px 14px;border:1px solid #e1e7f0;border-radius:12px;background:#fff;text-align:left;font:inherit;color:#17243a;cursor:pointer;transition:border-color .15s,box-shadow .15s,background .15s}
-.pg-tab:hover{border-color:#b8c6dc}
-.pg-tab.is-on{border-color:#3157c8;box-shadow:0 0 0 1px #3157c8 inset;background:#f7f9ff}
-.pg-tab-top{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%}
-.pg-tab-label{font-size:13px;font-weight:700;color:#34445f;line-height:1.3}
-.pg-tab-count{flex:0 0 auto;min-width:26px;padding:1px 8px;border-radius:999px;background:#f1f4f8;color:#34445f;font-size:12px;font-weight:700;text-align:center}
+/* Abas reais: barra única, sem bordas nem fundos de cards individuais. */
+.pg-tabs{
+ display:flex;align-items:stretch;gap:0;margin:14px 0 0;padding:0 8px;
+ max-width:100%;overflow-x:auto;overflow-y:hidden;
+ border:1px solid #e1e7f0;border-bottom:1px solid #dbe2ed;
+ border-radius:12px 12px 0 0;background:#fff;
+ scrollbar-width:thin;-webkit-overflow-scrolling:touch;scroll-padding-inline:8px;
+}
+.pg-tab{
+ position:relative;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+ flex:0 0 auto;min-width:max-content;margin:0;padding:14px 16px;
+ border:0;border-bottom:3px solid transparent;border-radius:0;
+ background:transparent;box-shadow:none;color:#53637b;
+ text-align:center;white-space:nowrap;cursor:pointer;transition:background .15s,color .15s,border-color .15s;
+}
+.pg-tab:hover{background:#f6f8fc;color:#17243a}
+.pg-tab.is-on{background:transparent;box-shadow:none;border-bottom-color:#080847;color:#080847}
+.pg-tab:focus-visible{outline:2px solid #3157c8;outline-offset:-3px;z-index:1}
+.pg-tab-label{font-size:13px;font-weight:700;line-height:1.3;color:inherit}
+.pg-tab-count{flex:0 0 auto;min-width:24px;padding:2px 7px;border-radius:999px;background:#eff2f7;color:#53637b;font-size:12px;font-weight:700;text-align:center}
 .pg-tab.tone-bad .pg-tab-count{background:#fdecec;color:#a93b40}
 .pg-tab.tone-warn .pg-tab-count{background:#fff4dc;color:#8e620b}
 .pg-tab.tone-ok .pg-tab-count{background:#e7f5ee;color:#197451}
-.pg-tab strong{font-size:18px;font-variant-numeric:tabular-nums;color:#111d3b;line-height:1.25;margin-top:2px}
-.pg-tab small{font-size:12px;color:#68768b;line-height:1.35}
-.pg-tab-tech{justify-content:center}
-.pg-panel{background:#fff;border:1px solid #e1e7f0;border-radius:12px;overflow:hidden}
+.pg-tab-tech{margin-left:auto}
+.pg-summary{display:flex;align-items:center;justify-content:space-between;gap:8px 20px;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid #edf0f5;background:#fff}
+.pg-summary[hidden]{display:none!important}
+.pg-summary-main{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.pg-summary-main span,.pg-summary-sub{font-size:12px;color:#68768b}
+.pg-summary-main strong{font-size:18px;color:#111d3b;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pg-panel{background:#fff;border:1px solid #e1e7f0;border-top:0;border-radius:0 0 12px 12px;overflow:hidden}
 .pg-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-bottom:1px solid #edf0f5}
 .pg-toolbar[hidden]{display:none!important}
 .pg-toolbar input{flex:1 1 280px;min-width:0;height:36px;border:1px solid #d5dde8;border-radius:9px;padding:0 12px;background:#fff;color:#17243a;font:inherit}
@@ -125,7 +141,7 @@ details.analysis-panel > summary.analysis-panel-summary:focus-visible{outline:2p
 .technical-details .card.table{border:0;border-radius:0;box-shadow:none}
 .analysis-caveat{margin:8px 2px 0;color:#68768b}
 .analysis-caveat:empty{display:none}
-@media(max-width:1180px){.pg-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.pg-tab-tech{grid-column:1/-1;flex-direction:row;align-items:center;gap:10px}}
+@media(max-width:1180px){.pg-tab-tech{margin-left:0}}
 @media(max-width:760px){
  .pg-table thead{display:none}
  .pg-table,.pg-table tbody,.pg-table tr,.pg-table td{display:block;width:100%!important}
@@ -135,5 +151,5 @@ details.analysis-panel > summary.analysis-panel-summary:focus-visible{outline:2p
  .pg-table tfoot td{position:static}
  .pg-table .manual-dealer-select{max-width:none}
 }
-@media(max-width:520px){.pg-tabs{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.pg-tab{padding:10px 12px}.pg-tab strong{font-size:16px}.pg-tab small{display:none}.pg-tab-tech{flex-direction:column}}
+@media(max-width:520px){.pg-tabs{padding:0 4px}.pg-tab{padding:12px 13px}.pg-summary{padding:10px 12px}}
 .pg-table.pg-missing .c-bank{width:34%}.pg-table.pg-missing .c-val{width:14%}.pg-table.pg-missing .c-dealer{width:16%}.pg-table.pg-missing .c-why{width:36%}

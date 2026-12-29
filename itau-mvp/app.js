@@ -213,9 +213,15 @@ function renderReadableAnalysis(r){
   {id:'dealer',label:'Só no Dealer',items:dealerOnly,value:sum(dealerOnly,d=>d.value),sub:'Títulos sem pagamento no extrato',tone:'muted'}
  ];
  if(!tabs.some(t=>t.id===pgTab)&&pgTab!=='tech')pgTab=(tabs.find(t=>t.items.length)||tabs[2]).id;
- $('pgTabs').innerHTML=tabs.map(t=>`<button type="button" role="tab" class="pg-tab tone-${t.tone}${pgTab===t.id?' is-on':''}" data-tab="${t.id}" aria-selected="${pgTab===t.id}"><span class="pg-tab-top"><span class="pg-tab-label">${esc(t.label)}</span><span class="pg-tab-count">${t.items.length}</span></span><strong>${brl(t.value)}</strong><small>${esc(t.sub)}</small></button>`).join('')+
-  `<button type="button" role="tab" class="pg-tab pg-tab-tech${pgTab==='tech'?' is-on':''}" data-tab="tech" aria-selected="${pgTab==='tech'}"><span class="pg-tab-top"><span class="pg-tab-label">Tabela completa</span></span><small>Todos os status e filtros técnicos</small></button>`;
+ $('pgTabs').innerHTML=tabs.map(t=>`<button type="button" id="pg-tab-${t.id}" role="tab" class="pg-tab tone-${t.tone}${pgTab===t.id?' is-on':''}" data-tab="${t.id}" tabindex="${pgTab===t.id?0:-1}" aria-controls="pgPanel" aria-selected="${pgTab===t.id}"><span class="pg-tab-label">${esc(t.label)}</span><span class="pg-tab-count">${t.items.length}</span></button>`).join('')+
+  `<button type="button" id="pg-tab-tech" role="tab" class="pg-tab pg-tab-tech${pgTab==='tech'?' is-on':''}" data-tab="tech" tabindex="${pgTab==='tech'?0:-1}" aria-controls="pgPanel" aria-selected="${pgTab==='tech'}"><span class="pg-tab-label">Tabela completa</span></button>`;
+ $('pgPanel').setAttribute('aria-labelledby','pg-tab-'+pgTab);
  const tech=pgTab==='tech';
+ $('pgSummary').hidden=tech;
+ if(!tech){
+  const active=tabs.find(t=>t.id===pgTab);
+  $('pgSummary').innerHTML=`<div class="pg-summary-main"><span>Total nesta situação</span><strong>${brl(active.value)}</strong></div><span class="pg-summary-sub">${esc(active.sub)}</span>`;
+ }else $('pgSummary').innerHTML='';
  $('techPanel').hidden=!tech; $('analysisSections').hidden=tech; $('pgToolbar').hidden=tech;
  $('pgCaveat').textContent=pgTab==='missing'?'Pendente/Concluído é uma marcação manual salva neste navegador. Não altera a conciliação automática nem faz baixa no Dealer.':
   pgTab==='review'?'“Revisar” é uma sugestão: o valor bate, mas o favorecido ou a composição não confirmam o vínculo sozinhos. O CNPJ vem do Itaú e não existe no Dealer.':'';
@@ -319,7 +325,29 @@ $('results').addEventListener('change',e=>{
  }
  if(S.r)renderReadableAnalysis(S.r);
 });
-$('pgTabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b||!S.r)return;pgTab=b.getAttribute('data-tab');renderReadableAnalysis(S.r);});
+function activatePgTab(id){
+ if(!S.r)return;
+ pgTab=id;
+ renderReadableAnalysis(S.r);
+ const selected=$('pgTabs').querySelector('[data-tab="'+id+'"]');
+ if(selected){selected.focus();selected.scrollIntoView({block:'nearest',inline:'nearest'});}
+}
+$('pgTabs').addEventListener('click',e=>{
+ const b=e.target.closest('[data-tab]');
+ if(b&&$('pgTabs').contains(b))activatePgTab(b.getAttribute('data-tab'));
+});
+$('pgTabs').addEventListener('keydown',e=>{
+ if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+ const buttons=Array.from($('pgTabs').querySelectorAll('[role="tab"]'));
+ const current=e.target.closest('[role="tab"]'),idx=buttons.indexOf(current);
+ if(idx<0)return;
+ e.preventDefault();
+ let next=idx;
+ if(e.key==='Home')next=0;
+ else if(e.key==='End')next=buttons.length-1;
+ else next=(idx+(e.key==='ArrowRight'?1:-1)+buttons.length)%buttons.length;
+ activatePgTab(buttons[next].getAttribute('data-tab'));
+});
 $('pgToolbar').addEventListener('click',e=>{const b=e.target.closest('[data-review-filter]');if(!b||!S.r)return;dealerReviewFilter=b.getAttribute('data-review-filter');renderReadableAnalysis(S.r);});
 $('pgSearch').addEventListener('input',()=>{if(S.r)renderReadableAnalysis(S.r);});
 $('search').oninput=render;
