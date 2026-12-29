@@ -274,7 +274,7 @@ $('analyze').onclick=async()=>{
   set('Validando dados','Conferindo pagamentos do Itaú e movimentos do Dealer...');await new Promise(r=>setTimeout(r,40));
   set('Processando conciliação',`${S.i.length} pagamentos × ${S.d.length} movimentos. Testando correspondências e agrupamentos...`);await new Promise(r=>setTimeout(r,40));
   S.r=IntelligentReconciler.reconcile(S.i,S.d,{tolerance:.011,maxGroup:20,maxSubset:12});
-  $('message').className='success';$('message').textContent=`Conciliação concluída · ${S.r.conciliado.length+S.r.agrupado.length+S.r.valor.length} conciliados · ${S.r.parcial.length} parciais · ${S.r.analisar.length} para analisar.`;render();box.classList.add('hidden');
+  $('message').className='';$('message').textContent='';render();box.classList.add('hidden');
  }catch(e){$('message').className='error';$('message').textContent=e.message;box.classList.add('hidden')}finally{updateAnalyzeState()}
 };
 $('analysisSections').addEventListener('change',e=>{

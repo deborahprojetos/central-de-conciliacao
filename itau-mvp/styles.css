@@ -61,3 +61,17 @@ details.analysis-panel[open] > summary.analysis-panel-summary{border-bottom:1px 
 details.analysis-panel > summary.analysis-panel-summary:focus-visible{outline:2px solid #3157c8;outline-offset:-3px}
 .analysis-panel-count{display:inline-block;vertical-align:middle;background:#e7edf7;border-radius:99px;padding:4px 10px;margin-left:7px;font-size:.8rem}
 @media(prefers-reduced-motion:reduce){details.analysis-panel > summary.analysis-panel-summary::after{transition:none}}
+
+/* V48.17 - Ação principal dentro do card da pasta, sem faixa inferior duplicada. */
+.auto-actions{align-items:center;justify-content:flex-end;gap:10px}
+.auto-actions #analyze{min-width:150px}
+.auto-feedback{display:contents}
+.auto-feedback #processBox:not(.hidden){margin:10px 0 0;width:max-content;max-width:100%}
+.auto-feedback #message{display:none}
+.auto-feedback #message.error{display:block;margin-top:10px;padding:10px 12px;border:1px solid #efd0d0;background:#fff7f7;color:#a12a2a;border-radius:9px;font-size:13px}
+@media(max-width:640px){
+ .auto-head{align-items:flex-start}
+ .auto-actions{width:100%;justify-content:flex-start}
+ .auto-actions #analyze{min-width:120px;flex:1 1 130px}
+ .auto-actions #autoReload{flex:1 1 150px}
+}
