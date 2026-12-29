@@ -214,7 +214,13 @@ function renderReadableAnalysis(r){
    if(kind==='review'&&x.status==='ENCONTRADO_PARCIAL')reason=`Possível vínculo com diferença de ${brl(value-dealerValue)}; conferir antes de conciliar.`;
    return `<tr><td><strong>${esc(x.itau.map(i=>i.name||i.payee).join(' + '))}</strong>${x.itau[0]?.taxId?`<small>CPF/CNPJ Itaú: ${esc(x.itau[0].taxId)}</small>`:''}</td><td class="money">${brl(value)}</td><td>${kind==='missing'?manualDealerSelect(x,reviewKeys.get(x)):x.dealer.length?`<strong>${esc(names(x))}</strong><small>Título(s): ${esc(refs(x))} · Total ${brl(dealerValue)}</small>`:'—'}</td><td>${esc(reason)}</td></tr>`;
  }).join(''):'<tr><td colspan="4">Nenhum pagamento nesta situação.</td></tr>';
- const section=(title,desc,items,kind,toolbar='',total=items.length)=>`<section class="analysis-panel ${kind}"><header><h2>${title} <span>${total}</span></h2>${toolbar}</header><div class="analysis-scroll"><table><thead><tr><th>Pagamento no Itaú</th><th>Valor</th><th>Registro no Dealer</th><th>Por quê</th></tr></thead><tbody>${rows(items,kind)}</tbody></table></div></section>`;
+ const section=(title,desc,items,kind,toolbar='',total=items.length)=>{
+  const content=`<div class="analysis-scroll"><table><thead><tr><th>Pagamento no Itaú</th><th>Valor</th><th>Registro no Dealer</th><th>Por quê</th></tr></thead><tbody>${rows(items,kind)}</tbody></table></div>`;
+  if(kind==='missing')return `<section class="analysis-panel missing"><header><h2>${title} <span>${total}</span></h2>${toolbar}</header>${content}</section>`;
+  // Painéis secundários iniciam fechados e preservam o estado quando filtros rerenderizam.
+  const wasOpen=!!document.querySelector('#analysisSections details.analysis-panel[data-analysis-panel="'+kind+'"][open]');
+  return `<details class="analysis-panel ${kind}" data-analysis-panel="${kind}"${wasOpen?' open':''}><summary class="analysis-panel-summary"><span class="analysis-panel-heading">${title} <span class="analysis-panel-count">${total}</span></span></summary>${content}</details>`;
+ };
  $('analysisSections').innerHTML=section('Pagamento no Itaú sem correspondência no Dealer','Nenhum título foi atribuído com segurança.',visibleMissing,'missing',reviewToolbar,missing.length)+
   section('Consta no Itaú e no Dealer','Nome compatível e valor exato, individual ou somado.',confirmed,'confirmed')+
   section('Valor encontrado: revisar o vínculo','Nome divergente, valor repetido, composição ambígua ou diferença de valor.',review,'review')+

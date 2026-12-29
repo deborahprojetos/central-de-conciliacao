@@ -51,3 +51,13 @@
 .manual-dealer-select.is-concluido{border:1px solid #b6ddc9;background:#eef9f2;color:#166b45}
 .manual-dealer-select:focus-visible,.manual-filter-label select:focus-visible{outline:2px solid #3157c8;outline-offset:2px}
 @media(max-width:640px){.manual-review-tools{width:100%;justify-content:space-between}}
+
+/* Seções de análise secundárias começam recolhidas, com expansão individual. */
+details.analysis-panel > summary.analysis-panel-summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 22px;cursor:pointer;list-style:none;font-size:1.13rem;font-weight:700;color:#14223a}
+details.analysis-panel > summary.analysis-panel-summary::-webkit-details-marker{display:none}
+details.analysis-panel > summary.analysis-panel-summary::after{content:"";display:block;flex:0 0 9px;width:9px;height:9px;border-right:2px solid #536680;border-bottom:2px solid #536680;transform:rotate(45deg);transition:transform .15s ease}
+details.analysis-panel[open] > summary.analysis-panel-summary::after{transform:rotate(225deg)}
+details.analysis-panel[open] > summary.analysis-panel-summary{border-bottom:1px solid #e8edf6}
+details.analysis-panel > summary.analysis-panel-summary:focus-visible{outline:2px solid #3157c8;outline-offset:-3px}
+.analysis-panel-count{display:inline-block;vertical-align:middle;background:#e7edf7;border-radius:99px;padding:4px 10px;margin-left:7px;font-size:.8rem}
+@media(prefers-reduced-motion:reduce){details.analysis-panel > summary.analysis-panel-summary::after{transition:none}}
