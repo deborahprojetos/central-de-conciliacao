@@ -217,12 +217,7 @@ function renderReadableAnalysis(r){
   `<button type="button" id="pg-tab-tech" role="tab" class="pg-tab pg-tab-tech${pgTab==='tech'?' is-on':''}" data-tab="tech" tabindex="${pgTab==='tech'?0:-1}" aria-controls="pgPanel" aria-selected="${pgTab==='tech'}"><span class="pg-tab-label">Tabela completa</span></button>`;
  $('pgPanel').setAttribute('aria-labelledby','pg-tab-'+pgTab);
  const tech=pgTab==='tech';
- $('pgSummary').hidden=tech;
- if(!tech){
-  const active=tabs.find(t=>t.id===pgTab);
-  $('pgSummary').innerHTML=`<div class="pg-summary-main"><span>Total nesta situação</span><strong>${brl(active.value)}</strong></div><span class="pg-summary-sub">${esc(active.sub)}</span>`;
- }else $('pgSummary').innerHTML='';
- $('techPanel').hidden=!tech; $('analysisSections').hidden=tech; $('pgToolbar').hidden=tech;
+$('techPanel').hidden=!tech; $('analysisSections').hidden=tech; $('pgToolbar').hidden=tech;
  $('pgCaveat').textContent=pgTab==='missing'?'Pendente/Concluído é uma marcação manual salva neste navegador. Não altera a conciliação automática nem faz baixa no Dealer.':
   pgTab==='review'?'“Revisar” é uma sugestão: o valor bate, mas o favorecido ou a composição não confirmam o vínculo sozinhos. O CNPJ vem do Itaú e não existe no Dealer.':'';
  if(tech){$('pgFilterSlot').innerHTML='';return;}
