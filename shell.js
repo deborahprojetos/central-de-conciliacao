@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '2.11';
+  var VERSION = '2.12';
   var root = document.documentElement;
   root.classList.add('cf-shell');
 
@@ -766,7 +766,9 @@
     var active = ACTIVE;
     buildSidebar(active);
     var hasOwnCompanyFilter = active === 'itau-dealer' || !!document.querySelector('main[data-company-filter]');
-    if (!hasOwnCompanyFilter) buildCompanyBar();
+    // A faixa visual de empresas foi removida de todos os módulos.
+    // Mantemos a empresa ativa e o cadastro no armazenamento para preservar o histórico.
+    // A escolha inicial continua disponível no diálogo quando não houver empresa selecionada.
     refreshCompanyUI();
     startCapture(active);
     setupDropZones();
