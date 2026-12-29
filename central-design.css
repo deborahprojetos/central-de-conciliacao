@@ -1,0 +1,278 @@
+/*
+ Central Financeira · Design System unificado · 29/12/2026
+ Carregar após os estilos dos módulos e do shell (inclusive <style> locais).
+ A tipografia NÃO muda com a largura da tela; apenas o layout é responsivo.
+*/
+:root {
+  --cf-type-body: 14px;
+  --cf-type-data: 13px;
+  --cf-type-meta: 12px;
+  --cf-type-control: 14px;
+  --cf-type-button: 13px;
+  --cf-type-section: 16px;
+  --cf-type-page: 20px;
+  --cf-type-value: 20px;
+  --cf-weight-normal: 400;
+  --cf-weight-medium: 500;
+  --cf-weight-label: 600;
+  --cf-weight-strong: 700;
+  --cf-weight-heading: 800;
+  --cf-icon: 20px;
+}
+
+/* 1. Base estável: notebook e celular mantêm a mesma escala. */
+html.cf-shell body {
+  font-size: var(--cf-type-body) !important;
+  font-weight: var(--cf-weight-normal);
+  line-height: 1.45;
+}
+html.cf-shell :is(main, .container, .page, .main-grid, .comp, .cd, .ex-main) {
+  font-size: var(--cf-type-body) !important;
+  min-width: 0;
+}
+html.cf-shell :is(p, .comp p, .cd p, .ex-main p) {
+  font-size: var(--cf-type-body) !important;
+  line-height: 1.45;
+}
+html.cf-shell :is(strong, b) { font-weight: var(--cf-weight-strong) !important; }
+html.cf-shell :is(h1, h2, h3) { line-height: 1.3; letter-spacing: -.015em; }
+html.cf-shell body > header.cf-page-header > h1,
+html.cf-shell :is(.hero h1, .ex-top h1, .comp h1) {
+  font-size: var(--cf-type-page) !important;
+  font-weight: var(--cf-weight-heading) !important;
+  line-height: 1.25 !important;
+}
+html.cf-shell :is(
+  h2, h3, .panel-heading h2, .result-header h2, .section-title-row h3,
+  .subpanel-heading h3, .step h2, .step h3, .heading h2, .box-head h2,
+  .ex-card-head h2, .cp-workhead h2, .comp h2,
+  .analysis-panel header h2, .analysis-panel-summary, .allocation-collapse-label
+) {
+  font-size: var(--cf-type-section) !important;
+  font-weight: var(--cf-weight-strong) !important;
+  line-height: 1.35 !important;
+}
+html.cf-shell :is(details > summary, .step > summary, .comp details summary) {
+  font-size: var(--cf-type-body) !important;
+  font-weight: var(--cf-weight-strong) !important;
+}
+html.cf-shell details.analysis-panel > summary.analysis-panel-summary {
+  font-size: var(--cf-type-section) !important;
+  font-weight: var(--cf-weight-strong) !important;
+}
+html.cf-shell :is(
+  small, .muted, .helper, .hint, .status-line, .fd-status, .auto-status,
+  .file-info small, .ex-drop small, .ex-total span, .ex-total small,
+  .k-label, .k-sub, .e-saldo, .e-act, .up-txt small, .cp-muted, .cp-msg,
+  .cp-state, .cp-ledger-row small, .cf-group, .cf-version, .cf-pill,
+  .analysis-caveat, .analysis-panel td small, .analysis-panel header p
+) {
+  font-size: var(--cf-type-meta) !important;
+  line-height: 1.4;
+}
+html.cf-shell :is(.field label, .field-label, .ex-field > span, .comp label, .filter-field,
+  .manual-filter-label, .k-label, .fd-file span, .fd-name) {
+  font-size: var(--cf-type-data) !important;
+  font-weight: var(--cf-weight-label) !important;
+}
+
+/* 2. Controles e negritos iguais em todos os módulos. */
+html.cf-shell :is(
+  button:not(.cf-burger):not(.cf-collapse), .btn, .button, .ex-btn,
+  .ex-chip, .pill, .tab, .cf-co, .cf-co-manage, .seg button,
+  .comp button, .cp-tabs button, .manual-dealer-select
+) {
+  font-size: var(--cf-type-button) !important;
+  font-weight: var(--cf-weight-strong) !important;
+  line-height: 1.25;
+}
+html.cf-shell :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea) {
+  font-size: var(--cf-type-control) !important;
+  line-height: 1.4;
+  max-width: 100%;
+}
+html.cf-shell :is(.cf-item, .cf-mobile-title) {
+  font-size: var(--cf-type-data) !important;
+  font-weight: var(--cf-weight-label) !important;
+}
+html.cf-shell :is(.cf-brand-text strong, .brand strong) {
+  font-size: var(--cf-type-body) !important;
+  font-weight: var(--cf-weight-strong) !important;
+}
+
+/* 3. Tabelas: cabeçalho 12px, dados 13px e rolagem sem cortar colunas. */
+html.cf-shell :is(
+  th, .grid th, .grid thead th, .ex-table th, .cp-table th,
+  .comp .cp-table th, .analysis-panel th, .dealer-remaining th, .allocation-table th
+) {
+  font-size: var(--cf-type-meta) !important;
+  font-weight: var(--cf-weight-strong) !important;
+  line-height: 1.4 !important;
+  letter-spacing: .015em !important;
+}
+html.cf-shell :is(
+  td, .grid td, .ex-table td, .cp-table td, .analysis-panel td,
+  .dealer-remaining td, .allocation-table td
+) {
+  font-size: var(--cf-type-data) !important;
+  font-weight: var(--cf-weight-normal);
+  line-height: 1.45 !important;
+}
+html.cf-shell :is(.table-wrap, .ex-table-wrap, .analysis-scroll, .scroll,
+  .cp-table, .detail-wrap, .allocation-table-wrap) {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+html.cf-shell :is(.ex-table, .cp-table table, .grid, .analysis-panel table) {
+  font-size: var(--cf-type-data) !important;
+}
+
+/* 4. Montantes e resumos: mesma escala, sem valores gigantes no notebook. */
+html.cf-shell :is(
+  .metrics strong, .summary-card strong, .kpi strong, .kcard strong,
+  .ex-total strong, .cp-result strong, .cp-total-item strong,
+  .selected-grid strong, .allocation-summary strong, .totals-strip strong
+) {
+  font-size: var(--cf-type-value) !important;
+  font-weight: var(--cf-weight-strong) !important;
+  line-height: 1.25 !important;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+html.cf-shell :is(.cp-ledger-row strong, .cp-side .cp-ledger-row strong, .fd-file strong,
+  .ex-drop strong, .up-txt strong, .ex-preview-info strong) {
+  font-size: var(--cf-type-body) !important;
+  font-weight: var(--cf-weight-strong) !important;
+}
+html.cf-shell :is(.card, .panel, .input-card, .ex-card, .cd-box, .cp-box, .summary-card) {
+  min-width: 0;
+}
+html.cf-shell :is(.card:not(.table), .panel, .input-card, .ex-card, .cd-box, .cp-box) {
+  padding: 16px 18px !important;
+}
+html.cf-shell :is(.card.table, .card.table-card, .technical-details .card.table) {
+  padding: 0 !important;
+}
+
+/* 5. Iconografia: pictogramas com 20px, áreas de apoio proporcionais. */
+html.cf-shell :is(.cf-ico, .cf-sidebar .cf-ico, .cf-mobilebar .cf-ico,
+  .cf-collapse .cf-ico) {
+  width: var(--cf-icon) !important;
+  height: var(--cf-icon) !important;
+  flex: 0 0 var(--cf-icon);
+}
+html.cf-shell :is(.fd-ico svg, .auto-ico svg, .file-icon svg, .drop-icon svg,
+  .ex-drop svg, .ex-ico svg) {
+  width: var(--cf-icon) !important;
+  height: var(--cf-icon) !important;
+}
+html.cf-shell :is(.fd-ico, .auto-ico, .file-icon, .drop-icon, .ex-drop-ico) {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+}
+html.cf-shell .up-ico { font-size: var(--cf-type-body) !important; }
+html.cf-shell :is(.step > span, .step > b, .heading > b, .step-number) {
+  font-size: var(--cf-type-body) !important;
+}
+
+/* 6. Layout comum: a área útil define as colunas, nunca encolhe os textos. */
+html.cf-shell :is(main, .page, .container, .cd, .comp, .ex-main) {
+  max-width: none !important;
+  min-width: 0;
+}
+html.cf-shell :is(.metrics, .selected-grid, .flow-metrics) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr)) !important;
+}
+html.cf-shell :is(.analysis-panel, .dealer-remaining, .table-card, .cd-files,
+  .cp-layout, .main-grid, .grid, .input-grid, .ex-import, .flow, .explain) {
+  min-width: 0;
+}
+html.cf-shell .cf-sidebar { font-size: var(--cf-type-data); }
+html.cf-shell .cf-sidebar .cf-item { line-height: 1.3; }
+html.cf-shell .cf-sidebar .cf-group { font-weight: var(--cf-weight-strong); }
+
+/* Notebook 961-1366px: menos espaço perdido no menu e nos painéis. */
+@media (min-width: 961px) and (max-width: 1366px) {
+  html.cf-shell:not(.cf-collapsed) { --cf-side: 220px; }
+  html.cf-shell .cf-sidebar { padding: 12px 10px; }
+  html.cf-shell .cf-sidebar .cf-item { padding: 8px 10px; min-height: 40px; gap: 9px; }
+  html.cf-shell :is(main, .page, .container, .cd, .comp, .ex-main) {
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+  }
+  html.cf-shell :is(.card:not(.table), .panel, .input-card, .ex-card, .cd-box, .cp-box) {
+    padding: 14px 16px !important;
+  }
+  html.cf-shell :is(.main-grid, .input-grid, .cp-layout, .cd-files) { gap: 12px; }
+  html.cf-shell .cd-files { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  html.cf-shell .cd-files .money-input { width: 100%; }
+}
+/* Notebook estreito: áreas operacionais com largura mínima confortável. */
+@media (min-width: 961px) and (max-width: 1180px) {
+  html.cf-shell :is(.main-grid, .input-grid, .cp-layout) {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  html.cf-shell .cp-side { border-left: 0; border-top: 1px solid #e5eaf1; padding: 12px 0 0; }
+  html.cf-shell .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* Tablet: menu lateral já utiliza gaveta até 960px. */
+@media (max-width: 960px) {
+  html.cf-shell :is(main, .page, .container, .cd, .comp, .ex-main) {
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+  }
+  html.cf-shell :is(.card:not(.table), .panel, .input-card, .ex-card, .cd-box, .cp-box) {
+    padding: 14px !important;
+  }
+  html.cf-shell .cd-files { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  html.cf-shell :is(.main-grid, .input-grid, .cp-layout, .split-grid) {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  html.cf-shell .cp-side { border-left: 0; border-top: 1px solid #e5eaf1; padding: 12px 0 0; }
+  html.cf-shell :is(.metrics, .selected-grid, .summary-grid) {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr)) !important;
+  }
+  html.cf-shell .ex-import, html.cf-shell .ex-preview, html.cf-shell .cobranca-inputs {
+    min-width: 0;
+  }
+}
+/* Celular: fontes idênticas; colunas e espaços é que mudam. */
+@media (max-width: 640px) {
+  html.cf-shell :is(main, .page, .container, .cd, .comp, .ex-main) {
+    padding-left: 10px !important;
+    padding-right: 10px !important;
+  }
+  html.cf-shell :is(.card:not(.table), .panel, .input-card, .ex-card, .cd-box, .cp-box) {
+    padding: 12px !important;
+  }
+  html.cf-shell .cf-mobilebar { min-height: 52px; height: 52px; }
+  html.cf-shell .cd-files { grid-template-columns: minmax(0, 1fr) !important; }
+  html.cf-shell :is(.ex-import, .ex-preview-actions, .fd-head, .cp-toolbar, .cp-workhead,
+    .result-header, .table-toolbar, .manual-review-tools) {
+    flex-wrap: wrap;
+  }
+  html.cf-shell :is(.steps, .cp-layout, .cp-total-flow, .flow, .two, .explain) {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  html.cf-shell .cd .flow .op { min-height: 18px; }
+  html.cf-shell .ex-drop { min-width: 0; flex-basis: 100%; }
+  html.cf-shell .ex-field { min-width: min(100%, 160px); flex: 1 1 150px; }
+  html.cf-shell .ex-total { min-width: min(100%, 210px); }
+  html.cf-shell :is(.analysis-panel .analysis-scroll, .dealer-remaining .analysis-scroll,
+    .technical-details .scroll, .cp-table, .ex-table-wrap, .table-wrap) {
+    overflow-x: auto;
+    max-width: 100%;
+  }
+  html.cf-shell :is(.analysis-panel table, .dealer-remaining table, .cp-table table) {
+    min-width: 620px;
+  }
+  html.cf-shell :is(.manual-filter-label, .manual-review-tools) {
+    min-width: 0;
+    max-width: 100%;
+  }
+  html.cf-shell .manual-filter-label { flex-wrap: wrap; }
+  html.cf-shell .cf-sidebar .cf-item { min-height: 44px; }
+}
