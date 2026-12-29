@@ -304,3 +304,56 @@ html.cf-shell .ecard::before {
 html.cf-shell :is(.subpanel.danger-soft, .kcard.ok:not(.is-on), .kcard.diff:not(.is-on)) {
   border-color: var(--cp-line, #e1e7f0) !important;
 }
+
+/* 8. Tabelas e listas em rolagem natural em TODOS os módulos.
+   Resultados crescem junto com a página, sem scroll vertical interno.
+   Overflow horizontal continua disponível para tabelas largas.
+   Não modificar sidebar, opções de filtros, popovers ou modais. */
+html.cf-shell :is(
+  .table-wrap, .detail-wrap, .ex-table-wrap, .analysis-scroll,
+  .pg-table-wrap, .scroll, .cp-table, .allocation-table-wrap
+) {
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow-x: auto !important;
+  overflow-y: visible !important;
+  -webkit-overflow-scrolling: touch;
+}
+/* Exceções explícitas onde versões anteriores limitavam a altura da tabela. */
+html.cf-shell :is(
+  .bu-result .table-wrap,
+  .ex-main .ex-table-wrap,
+  .fd-details .ex-table-wrap,
+  .detail-wrap,
+  .technical-details .scroll
+) {
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow-x: auto !important;
+  overflow-y: visible !important;
+}
+/* Listas de registros e documentos: a página principal é a rolagem vertical. */
+html.cf-shell :is(.document-list, .bu-date-list, .diagnostic pre) {
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: visible !important;
+}
+/* O painel de datas do Banco Útil não deve prender a rolagem dentro dele. */
+html.cf-shell .bu-dates {
+  position: static !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: visible !important;
+}
+/* Rodapé e cabeçalho da tabela acompanham as linhas, sem flutuar sobre os dados. */
+html.cf-shell :is(.bu-result thead th, .bu-result tfoot td) {
+  position: static !important;
+}
+/* Faixas, abas e tabelas permanecem na largura útil do conteúdo. */
+html.cf-shell :is(.bu-layout, .bu-result, .pg-panel, .analysis-sections, .ex-main, .cd) {
+  min-width: 0;
+}
