@@ -276,3 +276,31 @@ html.cf-shell .cf-sidebar .cf-group { font-weight: var(--cf-weight-strong); }
   html.cf-shell .manual-filter-label { flex-wrap: wrap; }
   html.cf-shell .cf-sidebar .cf-item { min-height: 44px; }
 }
+
+/* 7. Bordas neutras: elimina as faixas coloridas decorativas nos cards.
+   Mantém um contorno discreto e as cores dos textos de status.
+   Seleções ativas de botões/filtros permanecem visíveis. */
+html.cf-shell :is(
+  .analysis-panel, .analysis-panel.missing, .analysis-panel.review,
+  .analysis-panel.confirmed, .dealer-remaining
+) {
+  border-left: 1px solid var(--cp-line, #e1e7f0) !important;
+  border-inline-start: 1px solid var(--cp-line, #e1e7f0) !important;
+}
+html.cf-shell :is(
+  .summary-card, .summary-card.good, .summary-card.warn, .summary-card.danger,
+  .kpi, .kpi.good, .kpi.warn, .kpi.bad,
+  .metrics > div, .metrics .cielo04, .metrics .note
+) {
+  border-top-width: 1px !important;
+  border-top-color: var(--cp-line, #e1e7f0) !important;
+}
+/* Confronto Cielo × Dealer: retirar a barra vertical de cores em cada card. */
+html.cf-shell .ecard::before {
+  content: none !important;
+  display: none !important;
+}
+/* Preservar o desenho neutro do card mesmo nos estados de resultado. */
+html.cf-shell :is(.subpanel.danger-soft, .kcard.ok:not(.is-on), .kcard.diff:not(.is-on)) {
+  border-color: var(--cp-line, #e1e7f0) !important;
+}
