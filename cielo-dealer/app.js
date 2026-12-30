@@ -81,6 +81,7 @@
 
   /* ---------------- renderização ---------------- */
   var filter = null; // { label, statuses } aplicado pelo resumo
+  var detailActive = false; // Nenhum título aparece até uma escolha explícita
   var visibleDetailRows = 50;
   function resetVisibleRows() { visibleDetailRows = 50; }
   function sumOf(list, k) { return list.reduce(function (a, d) { return a + d[k]; }, 0); }
@@ -107,14 +108,12 @@
         : l.id === 'cedidos' ? 'orange' : 'gray';
     };
     $('explain').innerHTML = groups.map(function (l) {
-      return '<details class="cd-result-item" data-result-id="'+esc(l.id)+'">'+
-        '<summary><span class="cd-item-name">'+esc(l.label)+'</span>'+
+      return '<button type="button" class="cd-result-item cd-group-btn" data-group="'+esc(l.id)+'"'+
+        ' aria-pressed="false" aria-label="Exibir títulos: '+esc(l.label)+' ('+int(l.count)+')">'+
+        '<span class="cd-item-name">'+esc(l.label)+'</span>'+
         '<span class="cd-item-count">'+int(l.count)+'</span>'+
         '<strong class="cd-item-value">'+money(l.valor)+'</strong>'+
-        '<span class="cd-item-arrow" aria-hidden="true">⌄</span></summary>'+
-        '<div class="cd-item-expanded"><span>'+esc(l.note || 'Conferir títulos relacionados.')+'</span>'+
-        '<button type="button" class="cd-group-btn cd-item-link" data-group="'+esc(l.id)+'">Ver títulos</button></div>'+
-        '</details>';
+        '<span class="cd-item-arrow" aria-hidden="true">›</span></button>';
     }).join('');
     var correctResidual=b.residual.valor===0 && b.residual.saldo===0;
     $('bSum').innerHTML='Soma '+money(b.explSum.valor)+' · '+(correctResidual ?
@@ -176,17 +175,27 @@
       rc('', 'Taxa MDR das conciliadas', cs.concCielo - cs.concCieloNet, null);
     $('sum4').textContent = int(cs.onlyCount) + ' só na Cielo · diferença de valor ' + money(cs.concDiff);
 
-    setFilter(null);
+    setFilter(null, null, false);
   }
 
   /* ---------------- cards como filtro ---------------- */
-  function setFilter(f, el) {
+  function setFilter(f, el, activate) {
     filter = f;
-    Array.prototype.forEach.call(document.querySelectorAll('.kcard,.cd-group-btn'), function (c) { c.classList.toggle('is-on', !!el && c === el); });
+    detailActive = !!activate;
+    Array.prototype.forEach.call(document.querySelectorAll('.kcard,.cd-group-btn'), function (c) {
+      var selected = !!el && c === el;
+      c.classList.toggle('is-on', selected);
+      c.setAttribute('aria-pressed', String(selected));
+    });
     view = 'dealer';
     $('baseSel').value = 'dealer';
+    $('searchInput').value = '';
+    $('statusSel').value = '';
+    detailStates.dealer = { filters: {}, sort: -1, direction: 1 };
     resetVisibleRows();
     fillStatusFilter();
+    buildDetailHead();
+    buildColumnFilterFields();
     renderDetail();
   }
   document.addEventListener('click', function (e) {
@@ -194,13 +203,13 @@
     var b = result.summary.bridge;
     var card = e.target.closest('.kcard,.cd-group-btn');
     if (!card) return;
-    if (card.classList.contains('is-on')) { setFilter(null); return; }
+    if (card.classList.contains('is-on')) { setFilter(null, null, false); return; }
     var f = null, k = card.getAttribute('data-filter');
     if (card.classList.contains('cd-group-btn')) { var l = b.explain.filter(function (x) { return x.id === card.getAttribute('data-group'); })[0]; if (!l) return; f = { label: l.label, statuses: l.statuses }; }
     else if (k === 'conciliados') f = { label: 'Conciliados', statuses: b.conc.statuses };
     else if (k === 'pendentes') f = { label: 'Diferença a explicar', statuses: CD.STATUS_ORDER.filter(function (x) { return b.conc.statuses.indexOf(x) === -1; }) };
-    setFilter(f, f ? card : null);
-    if (f) $('detalhe').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setFilter(f, card, true);
+    $('detalhe').scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 
   /* ---------------- detalhe ---------------- */
@@ -378,6 +387,22 @@
 
   function renderDetail() {
     if (!result) return;
+    $('detailTableWrap').hidden = !detailActive;
+    $('detailPageControls').hidden = !detailActive;
+    $('detailEmpty').hidden = detailActive;
+    $('detailSelection').hidden = !detailActive;
+    if (!detailActive) {
+      $('detailBody').innerHTML = '';
+      $('detailFoot').innerHTML = '';
+      $('detailCount').textContent = '';
+      $('detailPageInfo').textContent = '';
+      $('detailShowMore').hidden = true;
+      $('detailSelection').textContent = '';
+      return;
+    }
+    $('detailSelection').textContent = view === 'dealer'
+      ? (filter ? filter.label : 'Títulos do Dealer')
+      : $('baseSel').options[$('baseSel').selectedIndex].text;
     var v=VIEWS[view],state=detailStates[view],st=$('statusSel').value,q=normalDetail($('searchInput').value);
     var active=Object.keys(state.filters).filter(function(k){return normalDetail(state.filters[k])!=='';});
     var rows=baseRows().filter(function(r){
@@ -414,21 +439,33 @@
   $('baseSel').addEventListener('change',function(){
     if(!result)return;
     view=this.value;
+    detailActive = true;
     filter=null;
-    Array.prototype.forEach.call(document.querySelectorAll('.kcard,.cd-group-btn'),function(c){c.classList.remove('is-on');});
+    Array.prototype.forEach.call(document.querySelectorAll('.kcard,.cd-group-btn'),function(c){
+      c.classList.remove('is-on');
+      c.setAttribute('aria-pressed', 'false');
+    });
     $('searchInput').value='';
     resetVisibleRows();
     fillStatusFilter();renderDetail();
   });
-  $('statusSel').addEventListener('change',function(){resetVisibleRows();renderDetail();});
-  $('searchInput').addEventListener('input',function(){resetVisibleRows();renderDetail();});
+  $('statusSel').addEventListener('change',function(){
+    if(!result)return;
+    detailActive = true;
+    resetVisibleRows();renderDetail();
+  });
+  $('searchInput').addEventListener('input',function(){
+    if(!result)return;
+    detailActive = true;
+    resetVisibleRows();renderDetail();
+  });
   $('detailShowMore').addEventListener('click',function(){
     visibleDetailRows+=50;
     renderDetail();
   });
   $('showAllAndSteps').addEventListener('click',function(){
     if(!result)return;
-    setFilter(null);
+    setFilter(null, null, true);
     $('searchInput').value='';
     $('statusSel').value='';
     detailStates.dealer={filters:{},sort:-1,direction:1};
@@ -452,13 +489,21 @@
   });
   $('columnFilterFields').addEventListener('input',function(e){
     var input=e.target.closest('[data-filter-col]');if(!input)return;
+    if(!result)return;
     detailStates[view].filters[Number(input.getAttribute('data-filter-col'))]=input.value;
+    detailActive = true;
     resetVisibleRows();renderDetail(); // Não recriar os campos: conserva foco durante a digitação.
   });
   $('clearDetailFilters').addEventListener('click',function(){
     detailStates[view]={filters:{},sort:-1,direction:1};
     $('statusSel').value='';$('searchInput').value='';
-    resetVisibleRows();buildDetailHead();buildColumnFilterFields();renderDetail();
+    filter = null;
+    detailActive = false;
+    Array.prototype.forEach.call(document.querySelectorAll('.kcard,.cd-group-btn'),function(c){
+      c.classList.remove('is-on');
+      c.setAttribute('aria-pressed','false');
+    });
+    resetVisibleRows();fillStatusFilter();buildDetailHead();buildColumnFilterFields();renderDetail();
   });
 
   /* ---------------- exportação ---------------- */

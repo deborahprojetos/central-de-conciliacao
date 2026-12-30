@@ -7,7 +7,7 @@
 <link rel="icon" type="image/svg+xml" href="../favicon-df.svg?v=20261201">
 <link rel="stylesheet" href="../ui-premium.css?v=wide-20261127">
 <link rel="stylesheet" href="../shell.css?v=2.9-header-flat-20261203">
-<link rel="stylesheet" href="styles.css?v=3.0-resultado-titulos">
+<link rel="stylesheet" href="styles.css?v=3.2-select-to-show">
 <script src="../shell.js?v=2.12-sem-barra-20261229"></script>
 <link rel="stylesheet" href="../central-design.css?v=20261229-page-scroll-v3">
 </head>
@@ -73,7 +73,7 @@
 
     <!-- Todos os títulos: base completa, filtros e carregamento progressivo -->
     <section class="cd-box cd-titles-box" id="detalhe">
-      <div class="box-head"><h2>Todos os títulos</h2></div>
+      <div class="box-head cd-titles-heading"><h2>Todos os títulos</h2><span id="detailSelection" class="cd-detail-selection" hidden></span></div>
       <div class="tools cd-titles-tools">
         <select id="statusSel" aria-label="Status"></select>
         <label class="cd-search" for="searchInput"><span aria-hidden="true">⌕</span><input id="searchInput" type="search" placeholder="Buscar título, autorização, NSU ou valor" aria-label="Buscar"></label>
@@ -93,12 +93,15 @@
         </div>
         <div id="columnFilterFields" class="cd-filter-fields"></div>
       </div>
-      <div class="table-wrap detail-wrap"><table class="grid">
+      <div id="detailEmpty" class="cd-detail-empty" role="status">
+        Selecione uma categoria no resultado ou utilize os filtros acima para visualizar os títulos.
+      </div>
+      <div id="detailTableWrap" class="table-wrap detail-wrap" hidden><table class="grid">
         <thead id="detailHead"></thead>
         <tbody id="detailBody"></tbody>
         <tfoot id="detailFoot"></tfoot>
       </table></div>
-      <div class="cd-page-controls">
+      <div id="detailPageControls" class="cd-page-controls" hidden>
         <span id="detailPageInfo" aria-live="polite"></span>
         <button id="detailShowMore" type="button" class="btn ghost" hidden>Mostrar mais 50</button>
       </div>
@@ -141,6 +144,6 @@
 
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="core.js?v=1.8-antecipados"></script>
-<script src="app.js?v=3.1-antecipados"></script>
+<script src="app.js?v=3.2-select-to-show"></script>
 </body>
 </html>

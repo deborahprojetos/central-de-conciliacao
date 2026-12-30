@@ -316,3 +316,37 @@
  .cd-titles-tools #baseSel{grid-column:1/-1}
  .cd-titles-tools #detailCount{grid-column:auto}
 }
+
+
+/* V51.2: resumo serve de navegação; a tabela só abre após a seleção. */
+.cd-result-list .cd-result-item.cd-group-btn{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 70px minmax(110px,150px) 18px;
+  gap:10px;align-items:center;width:100%;min-height:38px;
+  padding:8px 10px;border:0;border-bottom:1px solid #edf0f4;border-radius:0;
+  background:#fff;color:#344357;text-align:left;cursor:pointer;box-shadow:none;
+}
+.cd-result-list .cd-result-item.cd-group-btn:last-child{border-bottom:0}
+.cd-result-list .cd-result-item.cd-group-btn:hover{background:#f6f9fe}
+.cd-result-list .cd-result-item.cd-group-btn.is-on{
+  background:#edf3ff;color:#080847;box-shadow:inset 3px 0 0 #3157c8;
+}
+.cd-result-list .cd-result-item.cd-group-btn:focus-visible{
+  outline:2px solid #3157c8;outline-offset:-2px;
+}
+.cd-result-list .cd-item-arrow{font-size:18px;color:#8999ae;transition:none;transform:none}
+.cd-titles-heading{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.cd-detail-selection{font-size:12px;font-weight:600;color:#3157a0;padding:5px 10px;background:#edf3ff;border-radius:99px}
+.cd-detail-selection[hidden],#detailEmpty[hidden],#detailTableWrap[hidden],#detailPageControls[hidden]{display:none!important}
+.cd-detail-empty{
+  margin:12px 0 16px;padding:22px 16px;
+  border:1px dashed #d5deeb;border-radius:9px;
+  background:#f8faff;color:#66758c;text-align:center;font-size:13px;
+}
+.cd-titles-box #detailTableWrap{height:auto;max-height:none!important}
+@media(max-width:640px){
+  .cd-result-list .cd-result-item.cd-group-btn{
+    grid-template-columns:minmax(0,1fr) 34px 90px 15px;
+    gap:5px;padding:9px 5px;
+  }
+}
