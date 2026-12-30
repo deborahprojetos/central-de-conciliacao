@@ -140,11 +140,12 @@
 .cd-summary-groups{max-width:780px;width:100%;margin:4px 0 0}
 .cd-summary-groups>*{border-bottom:1px solid #edf1f6}
 .cd-summary-groups> :last-child{border-bottom:0}
-.cd-group-main,.cd-group-accordion>summary{
-  display:grid;grid-template-columns:12px minmax(110px,auto) minmax(0,1fr) 55px 140px 16px;
+.cd-group-main,.cd-group-accordion>summary,.cd-group-child{
+  display:grid;
+  grid-template-columns:12px 190px minmax(0,1fr) 60px 150px 24px;
   gap:10px;align-items:center;width:100%;min-height:45px;padding:10px 8px;
   color:#17243a;background:#fff;border:0;cursor:pointer;text-align:left;
-  font-size:13px;list-style:none
+  font-size:13px;list-style:none;
 }
 .cd-group-accordion>summary::-webkit-details-marker{display:none}
 .cd-group-main:hover,.cd-group-accordion>summary:hover,.cd-group-child:hover{background:#f5f7fb}
@@ -156,13 +157,14 @@
 .cd-group-dot.tone-red{background:#c8484e}
 .cd-group-name{font-size:13px;font-weight:700;white-space:nowrap}
 .cd-group-note{font-size:12px;color:#66758b;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cd-group-count{font-size:12px;color:#61708a;text-align:right;font-variant-numeric:tabular-nums}
-.cd-group-amount{font-size:13px!important;color:#19253d;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-.cd-group-chevron{font-size:16px;color:#8e9aab;text-align:right;transition:transform .15s}
+.cd-group-count{font-size:12px;color:#61708a;text-align:right;justify-self:end;font-variant-numeric:tabular-nums}
+.cd-group-amount{font-size:13px!important;color:#19253d;text-align:right;justify-self:end;white-space:nowrap;font-variant-numeric:tabular-nums}
+.cd-group-chevron{font-size:16px;color:#8e9aab;text-align:right;justify-self:end;transition:transform .15s;min-width:16px}
 .cd-group-accordion[open]>summary .cd-group-chevron{transform:rotate(180deg)}
-.cd-group-children{padding:1px 24px 8px}
-.cd-group-child{display:grid;grid-template-columns:minmax(0,1fr) 55px 140px;gap:10px;align-items:center;width:100%;padding:7px 12px;border:0;background:#fff;text-align:left;border-radius:5px;cursor:pointer}
-.cd-group-child-name{font-size:12px;font-weight:600;color:#42516c}
+.cd-group-children{padding:1px 0 8px}
+.cd-group-child{min-height:36px;padding-top:7px;padding-bottom:7px;border-radius:5px}
+.cd-group-child-name{min-width:0;padding-left:15px;font-size:12px;font-weight:600;color:#42516c;overflow-wrap:anywhere}
+.cd-group-dot-placeholder{visibility:hidden}
 
 /* V50.6 - Detalhe: uma única linha de cabeçalho e filtro sob demanda. */
 #detalhe .box-head{margin-bottom:12px}
@@ -206,10 +208,10 @@
  .cd-summary-groups{max-width:100%}
 }
 @media(max-width:640px){
- .cd-group-main,.cd-group-accordion>summary{grid-template-columns:10px minmax(80px,auto) minmax(0,1fr) 35px 92px 14px;gap:5px;padding:9px 4px}
- .cd-group-child{grid-template-columns:minmax(0,1fr) 35px 92px;gap:6px;padding:7px 4px}
- .cd-group-children{padding:1px 6px 8px 17px}
- .cd-group-name{font-size:12px}
+ .cd-group-main,.cd-group-accordion>summary,.cd-group-child{grid-template-columns:10px minmax(105px,1fr) minmax(0,.55fr) 36px 92px 16px;gap:5px;padding:9px 4px}
+ .cd-group-child{min-height:34px;padding-top:6px;padding-bottom:6px}
+ .cd-group-child-name{padding-left:8px}
+ .cd-group-name{font-size:12px;white-space:normal}
  .cd-group-note{font-size:11px}
  .cd-group-amount{font-size:12px!important}
  #detalhe .tools{gap:8px}
@@ -217,4 +219,14 @@
  #detalhe .tools .cd-search{flex-basis:100%;min-width:0}
  #detalhe #detailCount{margin-left:auto}
  .cd-filter-fields{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+}
+
+/* Resumo de confronto: manter todas as seis colunas alinhadas até no notebook. */
+@media(min-width:641px) and (max-width:900px){
+ .cd-group-main,.cd-group-accordion>summary,.cd-group-child{grid-template-columns:12px 165px minmax(0,1fr) 52px 132px 20px;gap:8px}
+}
+@media(max-width:440px){
+ .cd-group-main,.cd-group-accordion>summary,.cd-group-child{grid-template-columns:10px minmax(90px,1fr) 0 32px 91px 14px;gap:4px}
+ .cd-group-main .cd-group-note,.cd-group-accordion>summary .cd-group-note,.cd-group-child .cd-group-note{overflow:hidden;font-size:0}
+ .cd-group-child-name{padding-left:5px}
 }

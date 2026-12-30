@@ -115,17 +115,20 @@
     var groupRow = function (label, count, value, tone, inner, ref) {
       return '<span class="cd-group-dot tone-' + tone + '" aria-hidden="true"></span>' +
         '<span class="cd-group-name">' + esc(label) + '</span>' +
-        (inner ? '<span class="cd-group-note">' + esc(inner) + '</span>' : '') +
+        '<span class="cd-group-note">' + (inner ? esc(inner) : '') + '</span>' +
         '<span class="cd-group-count">' + int(count) + '</span>' +
         '<strong class="cd-group-amount">' + money(value) + '</strong>' +
-        (ref ? '<span class="cd-group-chevron" aria-hidden="true">⌄</span>' : '');
+        '<span class="cd-group-chevron" aria-hidden="true">' + (ref ? '⌄' : '') + '</span>';
     };
     var groupById = function (id) { return b.explain.filter(function (l) { return l.id === id; })[0]; };
     var rowButton = function (l) {
       return '<button class="cd-group-btn cd-group-child" type="button" data-group="' + esc(l.id) + '">' +
+        '<span class="cd-group-dot cd-group-dot-placeholder" aria-hidden="true"></span>' +
         '<span class="cd-group-child-name">' + esc(l.label) + '</span>' +
+        '<span class="cd-group-note" aria-hidden="true"></span>' +
         '<span class="cd-group-count">' + int(l.count) + '</span>' +
-        '<strong class="cd-group-amount">' + money(l.valor) + '</strong></button>';
+        '<strong class="cd-group-amount">' + money(l.valor) + '</strong>' +
+        '<span class="cd-group-chevron" aria-hidden="true"></span></button>';
     };
     $('explain').innerHTML =
       (attention.length ?
