@@ -45,7 +45,6 @@
 .kcard.is-on{box-shadow:0 0 0 2px #3157c8 inset;border-color:#3157c8}
 .k-label{font-size:11.5px;font-weight:650;color:#586780}
 .kcard strong{font-size:22px;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:#111d3b}
-.k-sub{font-size:12px;color:#68768b;font-variant-numeric:tabular-nums}
 .kcard.ok{background:#f3faf6;border-color:#cfe8da}.kcard.ok strong{color:#197451}
 .kcard.diff{background:#fff9ec;border-color:#f1dfb2}.kcard.diff strong{color:#8e620b}
 .explain-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:18px 0 8px;font-size:12px;font-weight:700;color:#586780}
@@ -59,7 +58,6 @@
 .ecard .e-label{font-size:12px;font-weight:700;color:#17243a}
 .ecard .e-count{flex:0 0 auto;padding:1px 7px;border-radius:999px;background:#f1f4f8;color:#34445f;font-size:11px;font-weight:700}
 .ecard strong{margin-top:4px;font-size:18px;font-variant-numeric:tabular-nums;color:#111d3b}
-.ecard .e-saldo{font-size:11.5px;color:#68768b;font-variant-numeric:tabular-nums}
 .ecard .e-act{margin-top:6px;font-size:11.5px;color:#586780}
 .tone-orange{--tone:#e07b39}.tone-amber{--tone:#d9a21b}.tone-red{--tone:#c8484e}.tone-gray{--tone:#8996aa}
 

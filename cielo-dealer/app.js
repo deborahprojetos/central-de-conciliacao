@@ -89,19 +89,15 @@
 
   function render() {
     var s = result.summary, s1 = s.step1, s2 = s.step2, b = s.bridge, cs = s.cieloSide, D = result.dealer.rows;
-    var parc = function (n) { return int(n) + ' parcela' + (n === 1 ? '' : 's'); };
 
     // Ponte (cards)
     $('bTotalV').textContent = money(b.total.valor);
-    $('bTotalS').textContent = 'Saldo ' + money(b.total.saldo) + ' · ' + parc(b.total.count);
     $('bConcV').textContent = money(b.conc.valor);
-    $('bConcS').textContent = 'Saldo ' + money(b.conc.saldo) + ' · ' + parc(b.conc.count);
     $('bDiffV').textContent = money(b.diff.valor);
-    $('bDiffS').textContent = 'Saldo ' + money(b.diff.saldo) + ' · ' + parc(b.total.count - b.conc.count);
     $('explain').innerHTML = b.explain.map(function (l, i) {
       return '<button type="button" class="ecard tone-' + l.tone + '" data-group="' + i + '">' +
         '<span class="e-top"><span class="e-label">' + esc(l.label) + '</span><span class="e-count">' + int(l.count) + '</span></span>' +
-        '<strong>' + money(l.valor) + '</strong><span class="e-saldo">Saldo ' + money(l.saldo) + '</span>' +
+        '<strong>' + money(l.valor) + '</strong>' +
         '<span class="e-act">' + esc(l.note) + '</span></button>';
     }).join('');
     var zero = b.residual.valor === 0 && b.residual.saldo === 0;
