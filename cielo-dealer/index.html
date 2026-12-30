@@ -7,7 +7,7 @@
 <link rel="icon" type="image/svg+xml" href="../favicon-df.svg?v=20261201">
 <link rel="stylesheet" href="../ui-premium.css?v=wide-20261127">
 <link rel="stylesheet" href="../shell.css?v=2.9-header-flat-20261203">
-<link rel="stylesheet" href="styles.css?v=2.2-resumo-alinhado">
+<link rel="stylesheet" href="styles.css?v=3.0-resultado-titulos">
 <script src="../shell.js?v=2.12-sem-barra-20261229"></script>
 <link rel="stylesheet" href="../central-design.css?v=20261229-page-scroll-v3">
 </head>
@@ -37,31 +37,32 @@
     <!-- Resumo financeiro e exportação -->
     <section class="cd-box">
       <div class="box-head cd-summary-head">
-        <h2>Resumo do confronto</h2>
-        <button id="exportBtn" class="btn ghost" type="button">Exportar Excel</button>
+        <h2>Resultado</h2>
+        <div class="cd-result-actions">
+          <button id="showAllAndSteps" type="button" class="btn ghost">Todos os títulos e etapas</button>
+          <button id="exportBtn" class="btn ghost" type="button">Exportar Excel</button>
+        </div>
       </div>
 
-      <div class="flow">
+      <div class="flow cd-result-flow">
         <button type="button" class="kcard total" data-filter="all">
           <span class="k-label">Total Dealer</span>
           <strong id="bTotalV">—</strong>
         </button>
-        <span class="op" aria-hidden="true">−</span>
+        
         <button type="button" class="kcard ok" data-filter="conciliados">
-          <span class="k-label">Conciliado <span id="bConcPercent" class="cd-percent"></span></span>
+          <span class="k-label">Conciliado</span>
           <strong id="bConcV">—</strong>
         </button>
-        <span class="op" aria-hidden="true">=</span>
+        
         <button type="button" class="kcard diff" data-filter="pendentes">
-          <span class="k-label">A explicar <span id="bDiffPercent" class="cd-percent"></span></span>
+          <span class="k-label">A explicar</span>
           <strong id="bDiffV">—</strong>
         </button>
       </div>
 
-      <div class="cd-reconciliation-row">
-        <span id="bSum" class="cd-explain-check" role="status"></span>
-      </div>
-      <div class="cd-summary-groups" id="explain" aria-label="Composição da diferença"></div>
+      <div class="cd-result-list" id="explain" aria-label="Composição da diferença"></div>
+      <div class="cd-result-foot"><span id="bSum" role="status"></span></div>
 
       <!-- valores lidos pelo painel da Central -->
       <div class="hidden" aria-hidden="true">
@@ -70,35 +71,41 @@
       </div>
     </section>
 
-    <!-- Detalhe -->
-    <section class="cd-box" id="detalhe">
-      <div class="box-head">
-        <h2>Detalhe</h2>
-        <div class="seg" role="tablist" aria-label="Base">
-          <button type="button" data-view="dealer" class="is-on">Dealer × Cielo</button>
-          <button type="button" data-view="livre">Cielo livre</button>
-          <button type="button" data-view="cedidas">Cielo cedidas</button>
-          <button type="button" data-view="excluidos">Cielo excluídos</button>
-        </div>
-      </div>
-      <div class="tools">
+    <!-- Todos os títulos: base completa, filtros e carregamento progressivo -->
+    <section class="cd-box cd-titles-box" id="detalhe">
+      <div class="box-head"><h2>Todos os títulos</h2></div>
+      <div class="tools cd-titles-tools">
         <select id="statusSel" aria-label="Status"></select>
         <label class="cd-search" for="searchInput"><span aria-hidden="true">⌕</span><input id="searchInput" type="search" placeholder="Buscar título, autorização, NSU ou valor" aria-label="Buscar"></label>
-        <button id="toggleColumnFilters" type="button" class="btn cd-filter-toggle" aria-controls="columnFilterPanel" aria-expanded="false"><span aria-hidden="true">☷</span> Filtros <span id="activeFilterCount"></span></button>
-        <button id="clearDetailFilters" type="button" class="btn ghost cd-clear-filters" title="Limpar busca, filtros das colunas e ordenação">Limpar filtros</button>
+        <select id="baseSel" aria-label="Origem dos títulos">
+          <option value="dealer">Títulos do Dealer</option>
+          <option value="livre">Cielo livre</option>
+          <option value="cedidas">Cielo cedidas</option>
+          <option value="excluidos">Cielo excluídos</option>
+        </select>
+        <button id="toggleColumnFilters" type="button" class="btn cd-filter-toggle" aria-controls="columnFilterPanel" aria-expanded="false" title="Filtros por coluna">Filtros <span id="activeFilterCount"></span></button>
         <span id="detailCount" class="muted" role="status" aria-live="polite"></span>
       </div>
-      <div id="columnFilterPanel" class="cd-filter-panel" hidden><div class="cd-filter-panel-title">Filtros por coluna</div><div id="columnFilterFields" class="cd-filter-fields"></div></div>
+      <div id="columnFilterPanel" class="cd-filter-panel" hidden>
+        <div class="cd-filter-panel-heading">
+          <div class="cd-filter-panel-title">Filtros por coluna</div>
+          <button id="clearDetailFilters" type="button" class="btn ghost cd-clear-filters">Limpar filtros</button>
+        </div>
+        <div id="columnFilterFields" class="cd-filter-fields"></div>
+      </div>
       <div class="table-wrap detail-wrap"><table class="grid">
         <thead id="detailHead"></thead>
         <tbody id="detailBody"></tbody>
         <tfoot id="detailFoot"></tfoot>
       </table></div>
-    </section>
+      <div class="cd-page-controls">
+        <span id="detailPageInfo" aria-live="polite"></span>
+        <button id="detailShowMore" type="button" class="btn ghost" hidden>Mostrar mais 50</button>
+      </div>
 
-    <!-- Etapas -->
-    <section class="cd-box">
-      <div class="box-head"><h2>Etapas do confronto</h2></div>
+      <!-- Etapas e conferências: permanecem recolhidas, sob os títulos -->
+      <div class="cd-stages" id="etapas">
+        <h2>Etapas e conferências</h2>
       <details class="step">
         <summary><b>1</b><span class="st-title">Leitura dos arquivos</span><span class="st-sum" id="sum1"></span></summary>
         <div class="step-body two">
@@ -127,12 +134,13 @@
           <tbody id="s4Body"></tbody>
         </table></div></div>
       </details>
+      </div>
     </section>
   </div>
 </main>
 
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="core.js?v=1.7-valor-em-partes"></script>
-<script src="app.js?v=2.2-resumo-alinhado"></script>
+<script src="app.js?v=3.0-resultado-titulos"></script>
 </body>
 </html>

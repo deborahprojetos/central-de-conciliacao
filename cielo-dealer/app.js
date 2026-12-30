@@ -61,6 +61,7 @@
     if (tol === null) { showError('Tolerância inválida. Use um valor como 1,00.'); return; }
     if (typeof XLSX === 'undefined') { showError('Leitor de Excel não carregado. Verifique a conexão e atualize a página.'); return; }
     $('runBtn').disabled = true; $('runBtn').textContent = 'Processando…';
+    resetVisibleRows();
     Promise.all([readMatrix(files.cielo), readMatrix(files.dealer)]).then(function (m) {
       result = CD.run(m[0], m[1], { tolerance: tol });
       render();
@@ -79,7 +80,9 @@
   $('tolInput').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !$('runBtn').disabled) run(); });
 
   /* ---------------- renderização ---------------- */
-  var filter = null; // { label, statuses } aplicado pelos cards
+  var filter = null; // { label, statuses } aplicado pelo resumo
+  var visibleDetailRows = 50;
+  function resetVisibleRows() { visibleDetailRows = 50; }
   function sumOf(list, k) { return list.reduce(function (a, d) { return a + d[k]; }, 0); }
   function kv(title, rows) {
     return '<caption>' + esc(title) + '</caption><tbody>' + rows.map(function (r) {
@@ -90,63 +93,34 @@
   function render() {
     var s = result.summary, s1 = s.step1, s2 = s.step2, b = s.bridge, cs = s.cieloSide, D = result.dealer.rows;
 
-    // Resumo compacto: totais e composição agrupada sem duplicar saldos.
+    // Resultado: resumo sem percentuais, linhas abertas somente quando solicitado.
     $('bTotalV').textContent = money(b.total.valor);
     $('bConcV').textContent = money(b.conc.valor);
     $('bDiffV').textContent = money(b.diff.valor);
-    var percentage = function (part) {
-      return (b.total.valor ? (part / b.total.valor * 100) : 0)
-        .toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%';
+    var preferred = ['cedidos','sem','antes','depois','partes','datas','parcelas','valor','possivel'];
+    var groups = b.explain.slice().sort(function (a,z) {
+      return preferred.indexOf(a.id)-preferred.indexOf(z.id);
+    });
+    var getTone = function (l) {
+      return l.id === 'sem' || l.id === 'valor' || l.id === 'antes' ? 'red'
+        : l.id === 'possivel' || l.id === 'partes' || l.id === 'parcelas' ? 'amber'
+        : l.id === 'cedidos' ? 'orange' : 'gray';
     };
-    $('bConcPercent').textContent = percentage(b.conc.valor);
-    $('bDiffPercent').textContent = percentage(b.diff.valor);
-    var attentionOrder = ['partes', 'datas', 'parcelas', 'valor', 'cedidos', 'antes', 'depois'];
-    var attention = b.explain.filter(function (l) { return l.id !== 'possivel' && l.id !== 'sem'; });
-    attention.sort(function (a, d) { return attentionOrder.indexOf(a.id) - attentionOrder.indexOf(d.id); });
-    var possibility = b.explain.filter(function (l) { return l.id === 'possivel'; });
-    var unmatched = b.explain.filter(function (l) { return l.id === 'sem'; });
-    var totals = function (items) {
-      return {
-        count: items.reduce(function (sum, l) { return sum + l.count; }, 0),
-        value: items.reduce(function (sum, l) { return sum + l.valor; }, 0)
-      };
-    };
-    var attentionTotal = totals(attention), possibleTotal = totals(possibility), unmatchedTotal = totals(unmatched);
-    var groupRow = function (label, count, value, tone, inner, ref) {
-      return '<span class="cd-group-dot tone-' + tone + '" aria-hidden="true"></span>' +
-        '<span class="cd-group-name">' + esc(label) + '</span>' +
-        '<span class="cd-group-note">' + (inner ? esc(inner) : '') + '</span>' +
-        '<span class="cd-group-count">' + int(count) + '</span>' +
-        '<strong class="cd-group-amount">' + money(value) + '</strong>' +
-        '<span class="cd-group-chevron" aria-hidden="true">' + (ref ? '⌄' : '') + '</span>';
-    };
-    var groupById = function (id) { return b.explain.filter(function (l) { return l.id === id; })[0]; };
-    var rowButton = function (l) {
-      return '<button class="cd-group-btn cd-group-child" type="button" data-group="' + esc(l.id) + '">' +
-        '<span class="cd-group-dot cd-group-dot-placeholder" aria-hidden="true"></span>' +
-        '<span class="cd-group-child-name">' + esc(l.label) + '</span>' +
-        '<span class="cd-group-note" aria-hidden="true"></span>' +
-        '<span class="cd-group-count">' + int(l.count) + '</span>' +
-        '<strong class="cd-group-amount">' + money(l.valor) + '</strong>' +
-        '<span class="cd-group-chevron" aria-hidden="true"></span></button>';
-    };
-    $('explain').innerHTML =
-      (attention.length ?
-        '<details class="cd-group-accordion"><summary>' +
-          groupRow('Pontos de Atenção', attentionTotal.count, attentionTotal.value, 'orange', '', true) +
-          '</summary><div class="cd-group-children">' + attention.map(rowButton).join('') + '</div></details>' : '') +
-      (possibility.length ?
-        '<button class="cd-group-btn cd-group-main" type="button" data-group="possivel">' +
-          groupRow('Validar vínculo', possibleTotal.count, possibleTotal.value, 'amber', 'Possível combinação', false) +
-        '</button>' : '') +
-      (unmatched.length ?
-        '<button class="cd-group-btn cd-group-main" type="button" data-group="sem">' +
-          groupRow('Investigar', unmatchedTotal.count, unmatchedTotal.value, 'red', 'Sem correspondência', false) +
-        '</button>' : '');
-    var zero = b.residual.valor === 0 && b.residual.saldo === 0;
-    $('bSum').innerHTML = zero ? '<span class="cd-residual-ok">✓ 100% explicada</span>' :
-      '<span class="cd-residual-bad">! Resíduo não explicado: ' + money(b.residual.valor) +
-      ' · saldo: ' + money(b.residual.saldo) + '</span>';
+    $('explain').innerHTML = groups.map(function (l) {
+      return '<details class="cd-result-item" data-result-id="'+esc(l.id)+'">'+
+        '<summary><span class="cd-item-name">'+esc(l.label)+'</span>'+
+        '<span class="cd-item-count">'+int(l.count)+'</span>'+
+        '<strong class="cd-item-value">'+money(l.valor)+'</strong>'+
+        '<span class="cd-item-arrow" aria-hidden="true">⌄</span></summary>'+
+        '<div class="cd-item-expanded"><span>'+esc(l.note || 'Conferir títulos relacionados.')+'</span>'+
+        '<button type="button" class="cd-group-btn cd-item-link" data-group="'+esc(l.id)+'">Ver títulos</button></div>'+
+        '</details>';
+    }).join('');
+    var correctResidual=b.residual.valor===0 && b.residual.saldo===0;
+    $('bSum').innerHTML='Soma '+money(b.explSum.valor)+' · '+(correctResidual ?
+      'diferença 100% explicada' :
+      'resíduo a verificar: '+money(b.residual.valor)+' · saldo '+money(b.residual.saldo));
+    $('bSum').className=correctResidual?'cd-residual-ok':'cd-residual-bad';
 
     // Conferências mantidas nos detalhes técnicos, sem a faixa de indicadores do resumo.
     var totOk = s1.cieloTotal && s1.cieloTotal.gross != null ? (s1.cieloTotal.gross === s1.cieloGross && (s1.cieloTotal.net == null || s1.cieloTotal.net === s1.cieloNet)) : null;
@@ -210,7 +184,8 @@
     filter = f;
     Array.prototype.forEach.call(document.querySelectorAll('.kcard,.cd-group-btn'), function (c) { c.classList.toggle('is-on', !!el && c === el); });
     view = 'dealer';
-    Array.prototype.forEach.call(document.querySelectorAll('.seg button'), function (x) { x.classList.toggle('is-on', x.getAttribute('data-view') === 'dealer'); });
+    $('baseSel').value = 'dealer';
+    resetVisibleRows();
     fillStatusFilter();
     renderDetail();
   }
@@ -248,11 +223,15 @@
         ['Bandeira', function (d) { return esc(d.bandeira); }],
         ['Valor', function (d) { return num(d.valor); }, null, 'valor'],
         ['Saldo', function (d) { return num(d.saldo); }, null, 'saldo'],
-        ['Autorização Cielo', function (d) { return d.match ? esc(d.match.aut) : d.group ? esc(d.group.rows[0].aut) : d.splitOf ? esc(d.splitOf.aut) : ''; }],
-        ['Parcela Cielo', function (d) { return d.match ? esc(d.match.parcRaw + (d.match.totalParc ? '/' + d.match.totalParc : '')) : d.group ? '<span title="' + esc(d.criterio) + '">' + d.group.cieloParcels + '× ' + num(d.group.cieloValue) + ' (Dealer ' + d.group.dealerParcels + '×)</span>' : ''; }],
+        ['Cielo (autorização · parcela)', function (d) {
+          var m=d.match || (d.group && d.group.rows && d.group.rows[0]) || d.splitOf;
+          if (!m) return '';
+          var parc=d.group ? (d.group.cieloParcels+'× '+num(d.group.cieloValue)) :
+            (m.parcRaw ? m.parcRaw+(m.totalParc?'/'+m.totalParc:'') : '');
+          return '<span title="'+esc(d.criterio||'')+'">'+esc(m.aut||'')+(parc?' · '+esc(parc):'')+'</span>';
+        }],
         ['Bruto Cielo', function (d) { return d.match ? num(d.match.gross) : ''; }, null, 'cielo'],
-        ['Diferença', function (d) { if (!d.match) return ''; var x = d.valor - d.match.gross; return x ? '<span class="diffcell">' + num(x) + '</span>' : num(0); }, null, 'diff'],
-        ['Título', function (d) { return esc(d.codigo); }]
+        ['Diferença', function (d) { if (!d.match) return ''; var x=d.valor-d.match.gross; return x ? '<span class="diffcell">'+num(x)+'</span>' : num(0); }, null, 'diff']
       ],
       text: function (d) { return [d.codigo, d.numeroParcela, d.depto, d.vendedor, num(d.valor), d.match ? d.match.aut + ' ' + d.match.nsu : ''].join(' '); }
     },
@@ -334,11 +313,9 @@
         case 4: return r.bandeira;
         case 5: return r.valor;
         case 6: return r.saldo;
-        case 7: return r.match ? r.match.aut : r.group ? r.group.rows[0].aut : r.splitOf ? r.splitOf.aut : '';
-        case 8: return r.match ? r.match.parcRaw : r.group ? r.group.cieloParcels : '';
-        case 9: return r.match ? r.match.gross : null;
-        case 10: return r.match ? r.valor - r.match.gross : null;
-        case 11: return r.codigo;
+        case 7: return r.match ? (r.match.aut+' '+r.match.parcRaw) : r.group ? r.group.rows[0].aut : r.splitOf ? r.splitOf.aut : '';
+        case 8: return r.match ? r.match.gross : null;
+        case 9: return r.match ? r.valor - r.match.gross : null;
       }
     }
     if (view === 'excluidos')
@@ -415,7 +392,8 @@
     if($('columnFilterFields').dataset.view!==view)buildColumnFilterFields();
     updateActiveFilterBadge();
     updateDetailSort();
-    $('detailBody').innerHTML = rows.map(function (r) {
+    var shown=rows.slice(0,visibleDetailRows);
+    $('detailBody').innerHTML = shown.map(function (r) {
       return '<tr>' + v.cols.map(function (c) { return '<td' + (isNum(c) ? ' class="num"' : '') + '>' + c[1](r) + '</td>'; }).join('') + '</tr>';
     }).join('');
     $('detailFoot').innerHTML = '<tr>' + v.cols.map(function (c, i) {
@@ -429,24 +407,40 @@
       return '<td class="num">' + num(t) + '</td>';
     }).join('') + '</tr>';
     $('detailCount').textContent = int(rows.length) + ' linha' + (rows.length === 1 ? '' : 's');
+    $('detailPageInfo').textContent = 'Mostrando '+int(shown.length)+' de '+int(rows.length);
+    $('detailShowMore').hidden = shown.length >= rows.length;
   }
-  document.querySelector('.seg').addEventListener('click', function (e) {
-    var bt = e.target.closest('button[data-view]'); if (!bt || !result) return;
-    view = bt.getAttribute('data-view');
-    Array.prototype.forEach.call(this.querySelectorAll('button'), function (x) { x.classList.toggle('is-on', x === bt); });
-    if (view !== 'dealer') Array.prototype.forEach.call(document.querySelectorAll('.kcard,.cd-group-btn'), function (c) { c.classList.remove('is-on'); });
-    if (view !== 'dealer') filter = null;
-    $('searchInput').value = '';
-    fillStatusFilter(); renderDetail();
+  $('baseSel').addEventListener('change',function(){
+    if(!result)return;
+    view=this.value;
+    filter=null;
+    Array.prototype.forEach.call(document.querySelectorAll('.kcard,.cd-group-btn'),function(c){c.classList.remove('is-on');});
+    $('searchInput').value='';
+    resetVisibleRows();
+    fillStatusFilter();renderDetail();
   });
-  $('statusSel').addEventListener('change', renderDetail);
-  $('searchInput').addEventListener('input', renderDetail);
+  $('statusSel').addEventListener('change',function(){resetVisibleRows();renderDetail();});
+  $('searchInput').addEventListener('input',function(){resetVisibleRows();renderDetail();});
+  $('detailShowMore').addEventListener('click',function(){
+    visibleDetailRows+=50;
+    renderDetail();
+  });
+  $('showAllAndSteps').addEventListener('click',function(){
+    if(!result)return;
+    setFilter(null);
+    $('searchInput').value='';
+    $('statusSel').value='';
+    detailStates.dealer={filters:{},sort:-1,direction:1};
+    buildDetailHead();buildColumnFilterFields();
+    renderDetail();
+    $('detalhe').scrollIntoView({behavior:'smooth',block:'start'});
+  });
   $('detailHead').addEventListener('click',function(e){
     var b=e.target.closest('[data-sort-col]');if(!b)return;
     var i=Number(b.getAttribute('data-sort-col')),s=detailStates[view];
     if(s.sort===i)s.direction*=-1;
     else{s.sort=i;s.direction=1;}
-    renderDetail();
+    resetVisibleRows();renderDetail();
   });
   $('toggleColumnFilters').addEventListener('click', function () {
     var panel=$('columnFilterPanel'), opening=panel.hidden;
@@ -458,12 +452,12 @@
   $('columnFilterFields').addEventListener('input',function(e){
     var input=e.target.closest('[data-filter-col]');if(!input)return;
     detailStates[view].filters[Number(input.getAttribute('data-filter-col'))]=input.value;
-    renderDetail(); // Não recriar os campos: conserva foco durante a digitação.
+    resetVisibleRows();renderDetail(); // Não recriar os campos: conserva foco durante a digitação.
   });
   $('clearDetailFilters').addEventListener('click',function(){
     detailStates[view]={filters:{},sort:-1,direction:1};
     $('statusSel').value='';$('searchInput').value='';
-    buildDetailHead();buildColumnFilterFields();renderDetail();
+    resetVisibleRows();buildDetailHead();buildColumnFilterFields();renderDetail();
   });
 
   /* ---------------- exportação ---------------- */
