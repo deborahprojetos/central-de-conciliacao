@@ -23,6 +23,9 @@
     OK_NSU: 'Conciliado pelo NSU',
     POSSIBLE: 'Possível combinação',
     POSSIBLE_AMB: 'Possível combinação (ambígua)',
+    PARCEL_DIFF: 'Possível combinação – parcelamento diferente',
+    DATE_DIFF: 'Possível combinação – data da venda diferente',
+    SPLIT: 'Possível combinação – valor lançado em partes',
     CEDED: 'Cedido na Cielo – em aberto no Dealer',
     CEDED_POSSIBLE: 'Possível combinação – cedido na Cielo, em aberto no Dealer',
     AFTER: 'Só no Dealer – venda após o último dia do relatório Cielo',
@@ -30,7 +33,7 @@
     NONE: 'Só no Dealer – sem correspondência',
     CIELO_ONLY: 'Só na Cielo'
   };
-  var STATUS_ORDER = [STATUS.OK, STATUS.OK_DIFF, STATUS.OK_NSU, STATUS.VALUE_DIFF, STATUS.POSSIBLE, STATUS.POSSIBLE_AMB,
+  var STATUS_ORDER = [STATUS.OK, STATUS.OK_DIFF, STATUS.OK_NSU, STATUS.VALUE_DIFF, STATUS.SPLIT, STATUS.DATE_DIFF, STATUS.PARCEL_DIFF, STATUS.POSSIBLE, STATUS.POSSIBLE_AMB,
     STATUS.CEDED, STATUS.CEDED_POSSIBLE, STATUS.AFTER, STATUS.BEFORE, STATUS.NONE];
 
   /* ---------------- utilidades ---------------- */
@@ -204,6 +207,7 @@
         parcRaw: text(get(raw, 'Número da parcela')),
         parc: parcelOf(get(raw, 'Número da parcela')),
         totalParc: text(get(raw, 'Quantidade total de parcelas')),
+        saleTotal: (function (v) { try { return v === null || v === '' ? null : toCents(v); } catch (e) { return null; } })(get(raw, 'Valor total da transação')),
         saleId: text(get(raw, 'Código da venda')),
         estab: text(get(raw, 'Estabelecimento')),
         statusPag: text(get(raw, 'Status de pagamento')),
@@ -343,17 +347,39 @@
       layers.push({ n: n, name: name, count: rows.length, valor: rows.reduce(function (a, d) { return a + d.valor; }, 0) });
     }
 
-    // a. autorização + parcela, base livre
+    // a. autorização + parcela, base livre.
+    //    Pares candidatos ordenados pela menor diferença de valor, para que, com chaves repetidas,
+    //    cada parcela da Cielo fique com o título de valor mais próximo.
     var kl = indexBy(sep.livre, function (c) { return c.key; });
+    var pairs1 = [];
     D.forEach(function (d) {
-      var candidates = (kl[d.key] || []).filter(function (x) { return !used.has(x.idx) && x.saleDate === d.emissao && x.bandeira === d.bandeira; });
-      if (!candidates.length) return;
-      // Preferir a parcela cujo valor mais se aproxima do título quando houver chaves repetidas.
-      candidates.sort(function (a, b) { return Math.abs(d.valor - a.gross) - Math.abs(d.valor - b.gross) || a.idx - b.idx; });
-      var c = candidates[0], delta = Math.abs(d.valor - c.gross);
-      link(d, c, delta > tol ? STATUS.VALUE_DIFF : (delta <= 1 ? STATUS.OK : STATUS.OK_DIFF), 'Autorização + parcela', 1);
+      (kl[d.key] || []).forEach(function (c) {
+        if (c.saleDate === d.emissao && c.bandeira === d.bandeira) pairs1.push({ d: d, c: c, delta: Math.abs(d.valor - c.gross) });
+      });
     });
+    pairs1.sort(function (a, b) { return a.delta - b.delta || a.c.idx - b.c.idx || a.d.row - b.d.row; });
+    pairs1.forEach(function (p) {
+      if (p.d.status || used.has(p.c.idx)) return;
+      link(p.d, p.c, p.delta > tol ? STATUS.VALUE_DIFF : (p.delta <= 1 ? STATUS.OK : STATUS.OK_DIFF), 'Autorização + parcela', 1);
+    });
+    // 1b. Valor lançado em partes: a parcela da Cielo já ficou com um título (com diferença) e
+    //     sobram títulos com a mesma autorização, parcela, data e bandeira cuja soma fecha o valor.
+    (function () {
+      var rest = indexBy(D.filter(function (d) { return !d.status; }), function (d) { return d.key + '|' + d.emissao + '|' + d.bandeira; });
+      D.forEach(function (main) {
+        if (main.layer !== 1 || !main.match || Math.abs(main.valor - main.match.gross) <= 1) return;
+        var extra = (rest[main.key + '|' + main.emissao + '|' + main.bandeira] || []).filter(function (d) { return !d.status; });
+        if (!extra.length) return;
+        var c = main.match, total = main.valor + extra.reduce(function (a, d) { return a + d.valor; }, 0);
+        if (Math.abs(total - c.gross) > 1) return;
+        var crit = 'Autorização + parcela + data + bandeira · ' + [main].concat(extra).map(function (d) { return moneyBR(d.valor); }).join(' + ') + ' = ' + moneyBR(total) + ' (Cielo ' + moneyBR(c.gross) + ')';
+        var info = { parts: [main].concat(extra), total: total, cielo: c };
+        main.status = STATUS.SPLIT; main.criterio = crit; main.layer = 1.5; main.split = info;
+        extra.forEach(function (d) { d.status = STATUS.SPLIT; d.criterio = crit; d.layer = 1.5; d.split = info; d.match = null; d.splitOf = c; });
+      });
+    })();
     layerStats(1, 'Autorização + parcela (base livre)');
+    layerStats(1.5, 'Valor lançado em partes');
 
     // b. autorização + parcela, base cedida
     var kc = indexBy(sep.cedidas, function (c) { return c.key; });
@@ -396,10 +422,95 @@
     var tolTxt = '± ' + moneyBR(tol);
     bySale(sep.livre, function (c, d) { return c.nsuNorm && c.nsuNorm === d.numero; }, STATUS.OK_NSU, 'NSU + data + bandeira + parcela + valor (' + tolTxt + ')', 3, false);
     layerStats(3, 'NSU + data da venda + bandeira + parcela + valor');
-    bySale(sep.livre, function () { return true; }, STATUS.POSSIBLE, 'Data + bandeira + parcela + valor (' + tolTxt + ')', 4, true);
-    layerStats(4, 'Possível combinação · base livre');
-    bySale(sep.cedidas, function () { return true; }, STATUS.CEDED_POSSIBLE, 'Data + bandeira + parcela + valor (' + tolTxt + ') na base cedida', 5, false);
-    layerStats(5, 'Possível combinação · base cedida');
+    // 4. Data da venda lançada errada: mesma autorização (ou NSU), parcela, bandeira e valor;
+    //    só a data da venda difere (até DATE_WINDOW dias).
+    var DATE_WINDOW = (opts && opts.dateWindow != null ? opts.dateWindow : 5) * 86400000;
+    (function () {
+      var groups = {}, order = [];
+      D.forEach(function (d) { if (d.status || !d.numero || d.emissao === null) return; if (!groups[d.vendaId]) { groups[d.vendaId] = []; order.push(d.vendaId); } groups[d.vendaId].push(d); });
+      order.forEach(function (vid) {
+        var g = groups[vid], d0 = g[0];
+        var cand = sep.livre.filter(function (c) {
+          return !used.has(c.idx) && c.bandeira === d0.bandeira && c.saleDate !== null && c.saleDate !== d0.emissao &&
+            Math.abs(c.saleDate - d0.emissao) <= DATE_WINDOW && (c.autNorm === d0.numero || c.nsuNorm === d0.numero);
+        });
+        if (!cand.length) return;
+        var best = null;
+        groupSales(cand).forEach(function (sl) {
+          var taken = new Set(), pairs = [];
+          g.forEach(function (d) {
+            var c = sl.rows.filter(function (x) { return !taken.has(x.idx) && x.parc === d.parc && Math.abs(x.gross - d.valor) <= tol; })
+              .sort(function (a, b) { return Math.abs(a.gross - d.valor) - Math.abs(b.gross - d.valor); })[0];
+            if (c) { taken.add(c.idx); pairs.push({ d: d, c: c }); }
+          });
+          if (pairs.length && (!best || pairs.length > best.pairs.length || (pairs.length === best.pairs.length && Math.abs(sl.rows[0].saleDate - d0.emissao) < Math.abs(best.rows[0].saleDate - d0.emissao)))) best = { pairs: pairs, rows: sl.rows };
+        });
+        if (!best) return;
+        var days = Math.round((best.rows[0].saleDate - d0.emissao) / 86400000);
+        var crit = 'Autorização/NSU + parcela + bandeira + valor (± ' + moneyBR(tol) + ') · venda na Cielo em ' + dateBR(best.rows[0].saleDate) +
+          ' (' + (days > 0 ? '+' : '') + days + ' dia' + (Math.abs(days) === 1 ? '' : 's') + ')';
+        best.pairs.forEach(function (p) { link(p.d, p.c, STATUS.DATE_DIFF, crit, 4); });
+      });
+    })();
+    layerStats(4, 'Data da venda diferente');
+    // 4. Parcelamento lançado diferente: mesma venda (autorização ou NSU + data + bandeira),
+    //    quantidade/valor de parcelas diferente, mas o total da venda bate.
+    (function () {
+      var mode = function (vals) { var c = {}, best = null; vals.forEach(function (v) { c[v] = (c[v] || 0) + 1; if (best === null || c[v] > c[best]) best = v; }); return Number(best); };
+      function pending() {
+        var groups = {}, order = [];
+        D.forEach(function (d) { if (d.status) return; if (!groups[d.vendaId]) { groups[d.vendaId] = []; order.push(d.vendaId); } groups[d.vendaId].push(d); });
+        return order.map(function (k) { return groups[k]; });
+      }
+      function dealerSide(g) {
+        var dN = g.reduce(function (a, d) { return Math.max(a, d.parc); }, 0), dVal = mode(g.map(function (d) { return d.valor; }));
+        return { n: dN, val: dVal, total: g.reduce(function (a, d) { return a + d.valor; }, 0) + Math.max(0, dN - g.length) * dVal };
+      }
+      function fits(g, ds, keyFn) {
+        var d0 = g[0];
+        var cand = sep.livre.filter(function (c) { return !used.has(c.idx) && c.saleDate === d0.emissao && c.bandeira === d0.bandeira && keyFn(c, d0); });
+        return groupSales(cand).map(function (s) {
+          var rows = s.rows, r0 = rows[0];
+          var cN = parseInt(r0.totalParc, 10) || rows.reduce(function (a, c) { return Math.max(a, c.parc); }, 0);
+          var cVal = mode(rows.map(function (c) { return c.gross; }));
+          var cTotal = r0.saleTotal != null ? r0.saleTotal : rows.reduce(function (a, c) { return a + c.gross; }, 0) + Math.max(0, cN - rows.length) * cVal;
+          return { id: s.id, rows: rows, cN: cN, cVal: cVal, cTotal: cTotal, delta: Math.abs(ds.total - cTotal), differs: cN !== ds.n || Math.abs(cVal - ds.val) > tol };
+        }).filter(function (f) { return f.differs && f.delta <= tol; }).sort(function (a, b) { return a.delta - b.delta; });
+      }
+      function apply(g, ds, f, prefix) {
+        var crit = prefix + ' · Dealer ' + ds.n + '× ' + moneyBR(ds.val) + ' = ' + moneyBR(ds.total) + ' · Cielo ' + f.cN + '× ' + moneyBR(f.cVal) + ' = ' + moneyBR(f.cTotal);
+        var info = { rows: f.rows, dealerParcels: ds.n, dealerValue: ds.val, dealerTotal: ds.total, cieloParcels: f.cN, cieloValue: f.cVal, cieloTotal: f.cTotal,
+          cieloOpen: f.rows.reduce(function (a, c) { return a + c.gross; }, 0), withKey: prefix.indexOf('Sem') !== 0 };
+        g.forEach(function (d) { d.status = STATUS.PARCEL_DIFF; d.match = null; d.group = info; d.criterio = crit; d.layer = 5; });
+        f.rows.forEach(function (c) { used.add(c.idx); c.matchedBy = g[0]; c.group = info; });
+      }
+      // 4a. com chave: TituloNumero = autorização ou NSU
+      pending().forEach(function (g) {
+        if (!g[0].numero) return;
+        var ds = dealerSide(g);
+        var f = fits(g, ds, function (c, d0) { return c.autNorm === d0.numero || c.nsuNorm === d0.numero; })[0];
+        if (f) apply(g, ds, f, 'Autorização/NSU + data + bandeira');
+      });
+      // 4b. sem chave (número digitado errado): só quando a venda da Cielo é a única que fecha
+      //     e nenhum outro título pendente do mesmo dia/bandeira fecha com ela.
+      var proposals = [], bySaleId = {};
+      pending().forEach(function (g) {
+        var ds = dealerSide(g);
+        var list = fits(g, ds, function () { return true; });
+        if (list.length !== 1) return;
+        proposals.push({ g: g, ds: ds, f: list[0] });
+        bySaleId[list[0].id] = (bySaleId[list[0].id] || 0) + 1;
+      });
+      proposals.forEach(function (p) {
+        if (bySaleId[p.f.id] !== 1 || p.g[0].status) return;
+        apply(p.g, p.ds, p.f, 'Sem autorização/NSU · data + bandeira + total único');
+      });
+    })();
+    layerStats(5, 'Parcelamento diferente · total da venda');
+    bySale(sep.livre, function () { return true; }, STATUS.POSSIBLE, 'Data + bandeira + parcela + valor (' + tolTxt + ')', 6, true);
+    layerStats(6, 'Possível combinação · base livre');
+    bySale(sep.cedidas, function () { return true; }, STATUS.CEDED_POSSIBLE, 'Data + bandeira + parcela + valor (' + tolTxt + ') na base cedida', 7, false);
+    layerStats(7, 'Possível combinação · base cedida');
 
     // Sobras
     D.forEach(function (d) {
@@ -420,7 +531,7 @@
     var byStatus = STATUS_ORDER.map(function (s) {
       var rows = D.filter(function (d) { return d.status === s; });
       return { status: s, count: rows.length, valor: sum(rows, function (d) { return d.valor; }), saldo: sum(rows, function (d) { return d.saldo; }),
-        cielo: sum(rows, function (d) { return d.match ? d.match.gross : 0; }) };
+        cielo: s === STATUS.PARCEL_DIFF ? sum(sep.livre.filter(function (c) { return c.status === s; }), function (c) { return c.gross; }) : sum(rows, function (d) { return d.match ? d.match.gross : 0; }) };
     }).filter(function (x) { return x.count; });
     var sel = function (arr) { return D.filter(function (d) { return arr.indexOf(d.status) !== -1; }); };
     var line = function (label, rows, note) { return { label: label, count: rows.length, valor: sum(rows, function (d) { return d.valor; }), saldo: sum(rows, function (d) { return d.saldo; }), note: note || '' }; };
@@ -435,6 +546,9 @@
     var explain = [
       grp('valor', 'Divergência de valor', [STATUS.VALUE_DIFF], 'Conferir valor do título e valor bruto da Cielo', 'red'),
       grp('cedidos', 'Cedidos, em aberto no Dealer', [STATUS.CEDED, STATUS.CEDED_POSSIBLE], 'Dar baixa da cessão no Dealer', 'orange'),
+      grp('partes', 'Valor lançado em partes', [STATUS.SPLIT], 'Unificar os lançamentos no Dealer', 'amber'),
+      grp('datas', 'Data da venda diferente', [STATUS.DATE_DIFF], 'Corrigir a data de emissão no Dealer', 'amber'),
+      grp('parcelas', 'Parcelamento diferente', [STATUS.PARCEL_DIFF], 'Corrigir a quantidade de parcelas no Dealer', 'amber'),
       grp('possivel', 'Possível combinação', [STATUS.POSSIBLE, STATUS.POSSIBLE_AMB], 'Validar o vínculo', 'amber'),
       grp('depois', 'Vendas depois de ' + after, [STATUS.AFTER], 'Aguardar processamento da Cielo', 'gray'),
       grp('antes', 'Vencidas antes de ' + before, [STATUS.BEFORE], 'Verificar se a Cielo já pagou e dar baixa', 'red'),
@@ -453,7 +567,8 @@
       concCielo: concCieloGross,
       concCieloNet: sum(conc, function (d) { return d.match.net; }),
       concDiff: concL.valor - concCieloGross,
-      possibleCielo: sum(sel([STATUS.POSSIBLE, STATUS.POSSIBLE_AMB]), function (d) { return d.match.gross; }),
+      possibleCielo: sum(sel([STATUS.POSSIBLE, STATUS.POSSIBLE_AMB, STATUS.DATE_DIFF, STATUS.SPLIT]), function (d) { return d.match ? d.match.gross : 0; }) +
+        sum(sep.livre.filter(function (c) { return c.status === STATUS.PARCEL_DIFF; }), function (c) { return c.gross; }),
       onlyCount: cieloOnly.length,
       onlyGross: sum(cieloOnly, function (c) { return c.gross; })
     };

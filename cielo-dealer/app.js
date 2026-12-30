@@ -138,10 +138,13 @@
 
     // Etapa 3
     var tolTxt = money(s.tolerance);
-    var crit = { 1: 'TituloNumeroParcela = autorização + parcela', 2: 'TituloNumeroParcela na base cedida', 3: 'NSU · data exata · bandeira · parcela · valor ± ' + tolTxt, 4: 'Data exata · bandeira · parcela · valor ± ' + tolTxt, 5: 'Data exata · bandeira · parcela · valor ± ' + tolTxt };
+    var crit = { 1: 'TituloNumeroParcela = autorização + parcela', 1.5: 'Mesma autorização, parcela, data e bandeira · soma dos títulos = valor da Cielo', 2: 'TituloNumeroParcela na base cedida', 3: 'NSU · data exata · bandeira · parcela · valor ± ' + tolTxt,
+      4: 'Autorização/NSU · parcela · bandeira · valor ± ' + tolTxt + ' · data da venda diferente (até 5 dias)',
+      5: 'Data exata · bandeira · total da venda ± ' + tolTxt + ' (pela autorização/NSU ou, sem chave, quando só uma venda fecha)',
+      6: 'Data exata · bandeira · parcela · valor ± ' + tolTxt, 7: 'Data exata · bandeira · parcela · valor ± ' + tolTxt + ' (cedidas)' };
     var found = s.layers.reduce(function (a, l) { return a + l.count; }, 0);
     $('s3Body').innerHTML = s.layers.map(function (l) {
-      return '<tr><td>' + l.n + ' · ' + esc(l.name) + '</td><td class="note">' + esc(crit[l.n]) + '</td><td class="num">' + int(l.count) + '</td><td class="num">' + num(l.valor) + '</td></tr>';
+      return '<tr><td>' + (l.n === 1.5 ? '1b' : l.n) + ' · ' + esc(l.name) + '</td><td class="note">' + esc(crit[l.n]) + '</td><td class="num">' + int(l.count) + '</td><td class="num">' + num(l.valor) + '</td></tr>';
     }).join('') + '<tr class="total"><td>Localizadas</td><td></td><td class="num">' + int(found) + '</td><td class="num">' + num(s.layers.reduce(function (a, l) { return a + l.valor; }, 0)) + '</td></tr>';
     $('sum3').textContent = int(found) + ' de ' + int(D.length) + ' parcelas do Dealer localizadas na Cielo';
 
@@ -185,7 +188,7 @@
   var view = 'dealer';
   var SHORT = {};
   SHORT[S.OK] = 'Conciliado'; SHORT[S.OK_DIFF] = 'Conciliado (tolerância)'; SHORT[S.VALUE_DIFF] = 'Divergência de valor'; SHORT[S.OK_NSU] = 'Conciliado pelo NSU';
-  SHORT[S.POSSIBLE] = 'Possível combinação'; SHORT[S.POSSIBLE_AMB] = 'Possível (ambígua)';
+  SHORT[S.POSSIBLE] = 'Possível combinação'; SHORT[S.PARCEL_DIFF] = 'Parcelamento diferente'; SHORT[S.DATE_DIFF] = 'Data da venda diferente'; SHORT[S.SPLIT] = 'Valor em partes'; SHORT[S.POSSIBLE_AMB] = 'Possível (ambígua)';
   SHORT[S.CEDED] = 'Cedido · pela chave'; SHORT[S.CEDED_POSSIBLE] = 'Cedido · pelo valor';
   SHORT[S.AFTER] = 'Venda após o relatório'; SHORT[S.BEFORE] = 'Vencida antes do relatório'; SHORT[S.NONE] = 'Sem correspondência';
   SHORT[S.CIELO_ONLY] = 'Só na Cielo'; SHORT['Cedida (removida do confronto)'] = 'Cedida';
@@ -201,8 +204,8 @@
         ['Bandeira', function (d) { return esc(d.bandeira); }],
         ['Valor', function (d) { return num(d.valor); }, null, 'valor'],
         ['Saldo', function (d) { return num(d.saldo); }, null, 'saldo'],
-        ['Autorização Cielo', function (d) { return d.match ? esc(d.match.aut) : ''; }],
-        ['Parcela Cielo', function (d) { return d.match ? esc(d.match.parcRaw + (d.match.totalParc ? '/' + d.match.totalParc : '')) : ''; }],
+        ['Autorização Cielo', function (d) { return d.match ? esc(d.match.aut) : d.group ? esc(d.group.rows[0].aut) : d.splitOf ? esc(d.splitOf.aut) : ''; }],
+        ['Parcela Cielo', function (d) { return d.match ? esc(d.match.parcRaw + (d.match.totalParc ? '/' + d.match.totalParc : '')) : d.group ? '<span title="' + esc(d.criterio) + '">' + d.group.cieloParcels + '× ' + num(d.group.cieloValue) + ' (Dealer ' + d.group.dealerParcels + '×)</span>' : ''; }],
         ['Bruto Cielo', function (d) { return d.match ? num(d.match.gross) : ''; }, null, 'cielo'],
         ['Diferença', function (d) { if (!d.match) return ''; var x = d.valor - d.match.gross; return x ? '<span class="diffcell">' + num(x) + '</span>' : num(0); }, null, 'diff'],
         ['Título', function (d) { return esc(d.codigo); }]
@@ -353,7 +356,7 @@
     var dRow = function (d) {
       var m = d.match;
       return [d.status, d.criterio, d.codigo, d.numeroParcela, xd(d.emissao), xd(d.venc), d.bandeira, d.depto, d.vendedor, xm(d.valor), xm(d.pago), xm(d.saldo),
-        m ? m.aut : null, m ? m.nsu : null, m ? m.parcRaw : null, m ? m.totalParc : null, m ? xd(m.saleDate) : null, m ? xd(m.payDate) : null, m ? xm(m.gross) : null, m ? xm(m.net) : null, m ? xm(d.valor - m.gross) : null];
+        m ? m.aut : d.group ? d.group.rows[0].aut : d.splitOf ? d.splitOf.aut : null, m ? m.nsu : d.group ? d.group.rows[0].nsu : null, m ? m.parcRaw : d.group ? d.group.rows.map(function (c) { return c.parcRaw; }).join(', ') : null, m ? m.totalParc : d.group ? String(d.group.cieloParcels) : null, m ? xd(m.saleDate) : null, m ? xd(m.payDate) : null, m ? xm(m.gross) : null, m ? xm(m.net) : null, m ? xm(d.valor - m.gross) : null];
     };
     var order = function (a, b) { return CD.STATUS_ORDER.indexOf(a.status) - CD.STATUS_ORDER.indexOf(b.status) || (a.emissao - b.emissao) || a.numeroParcela.localeCompare(b.numeroParcela); };
     var D = result.dealer.rows.slice().sort(order);

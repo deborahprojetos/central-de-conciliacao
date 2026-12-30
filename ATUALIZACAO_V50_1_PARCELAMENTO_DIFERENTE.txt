@@ -1,0 +1,51 @@
+V50.1 · CONFRONTO CIELO × DEALER · PARCELAMENTO LANÇADO DIFERENTE (core 1.4 / app 1.5)
+
+Nova camada 4, depois de autorização+parcela, cedidas e NSU:
+- Mesma venda: TituloNumero do Dealer = autorização OU NSU da Cielo, data da venda exata e mesma bandeira.
+- Quantidade ou valor das parcelas diferente entre Dealer e Cielo.
+- Total da venda igual (± tolerância):
+    Dealer = soma das parcelas em aberto + parcelas que faltam (já baixadas) × valor da parcela;
+    Cielo  = "Valor total da transação" (ou parcelas × valor, se a coluna faltar).
+- Resultado: "Possível combinação – parcelamento diferente", com grupo próprio na ponte
+  ("Parcelamento diferente · Corrigir a quantidade de parcelas no Dealer").
+- As parcelas da Cielo dessa venda saem do "Só na Cielo".
+As camadas "Possível combinação" passaram a ser 5 (base livre) e 6 (base cedida).
+
+Validado com RFN005 TÍTULOS EMITIDOS (NASA MOTORS, 1.315 títulos) × Recebíveis Cielo 30/12/2026:
+- 800972 (26/10, Visa): Dealer 6× R$ 220,00 = R$ 1.320,00 · Cielo 4× R$ 330,00 = R$ 1.320,00 → 5 parcelas.
+- 800950 (22/10, Mastercard): Dealer 1× R$ 1.890,00 · Cielo 6× R$ 315,00 = R$ 1.890,00 → 1 título.
+- Sem correspondência caiu de 10 para 4; Só na Cielo de 9 para 3; resíduo da ponte R$ 0,00.
+- Arquivos DEALER_2812 × CIELO (Veículos): resultado igual ao anterior (nenhum caso novo).
+
+V50.2 · PARCELAMENTO DIFERENTE SEM CHAVE (core 1.5 / app 1.6)
+- Quando o número do título não bate com autorização nem NSU (ex.: data digitada, 25112026),
+  a camada 4 também aceita a venda da Cielo do mesmo dia e bandeira cujo total feche com o total
+  do Dealer, desde que: só uma venda da Cielo feche e nenhum outro título pendente do mesmo dia/
+  bandeira feche com ela. Critério mostrado: "Sem autorização/NSU · data + bandeira + total único".
+Validado com RFN005 NASA SUZUKI (342 títulos) × Recebíveis Cielo 22/12/2026:
+- 25112026/1 (25/11, Visa): Dealer 1× R$ 324,00 · Cielo 3× R$ 108,00 (aut. 417810) → possível combinação.
+- 635025/1 (26/11, Visa): Dealer 1× R$ 863,14 · Cielo 4× R$ 215,78 (pela autorização) → possível combinação.
+- NASA MOTORS e Veículos: resultados iguais aos da V50.1.
+
+V50.3 · DATA DA VENDA DIFERENTE (core 1.6 / app 1.7)
+- Nova camada 4: mesma autorização (ou NSU), mesma parcela, mesma bandeira e valor dentro da
+  tolerância, mas data da venda diferente em até 5 dias → "Possível combinação – data da venda
+  diferente", com grupo próprio na ponte ("Corrigir a data de emissão no Dealer").
+  O critério mostra a data da Cielo e a diferença em dias.
+- Camadas seguintes renumeradas: 5 parcelamento diferente, 6 possível combinação (livre),
+  7 possível combinação (cedidas).
+- Bandeira diferente continua sem regra (a pedido).
+Validado com NASA SUZUKI: 536460/2 a /6 (Dealer 27/11, Cielo 28/11, Mastercard, 5× R$ 102,83)
+→ data da venda diferente. Sem correspondência: 9 → 4. Só na Cielo: 36 → 31. Resíduo R$ 0,00.
+NASA MOTORS e Veículos: resultados iguais aos da V50.2.
+
+V50.4 · VALOR LANÇADO EM PARTES (core 1.7 / app 1.8)
+- Camada 1 passou a casar pelo menor valor de diferença em toda a base (antes ia na ordem do
+  arquivo): com chaves repetidas, cada parcela da Cielo fica com o título de valor mais próximo.
+- Nova camada 1b: se sobram títulos com a mesma autorização, parcela, data e bandeira de um título
+  já ligado com diferença, e a soma deles fecha o valor bruto da Cielo (± R$ 0,01), todos viram
+  "Possível combinação – valor lançado em partes" (grupo na ponte: "Unificar os lançamentos no Dealer").
+Validado com NASA SUZUKI: 49896/2, /3, /4 (R$ 106,75 + R$ 0,22 = R$ 106,97 da Cielo) → 6 títulos.
+Antes: 1 "conciliado com diferença", 2 "divergência de valor" e 3 "sem correspondência".
+Sem correspondência agora: só 32447/3 (bandeira diferente, sem regra). Resíduo R$ 0,00.
+NASA MOTORS e Veículos: resultados iguais aos da V50.3.
