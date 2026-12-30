@@ -90,19 +90,60 @@
   function render() {
     var s = result.summary, s1 = s.step1, s2 = s.step2, b = s.bridge, cs = s.cieloSide, D = result.dealer.rows;
 
-    // Ponte (cards)
+    // Resumo compacto: totais e composição agrupada sem duplicar saldos.
     $('bTotalV').textContent = money(b.total.valor);
     $('bConcV').textContent = money(b.conc.valor);
     $('bDiffV').textContent = money(b.diff.valor);
-    $('explain').innerHTML = b.explain.map(function (l, i) {
-      return '<button type="button" class="ecard tone-' + l.tone + '" data-group="' + i + '">' +
-        '<span class="e-top"><span class="e-label">' + esc(l.label) + '</span><span class="e-count">' + int(l.count) + '</span></span>' +
-        '<strong>' + money(l.valor) + '</strong>' +
-        '<span class="e-act">' + esc(l.note) + '</span></button>';
-    }).join('');
+    var percentage = function (part) {
+      return (b.total.valor ? (part / b.total.valor * 100) : 0)
+        .toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%';
+    };
+    $('bConcPercent').textContent = percentage(b.conc.valor);
+    $('bDiffPercent').textContent = percentage(b.diff.valor);
+    var attentionOrder = ['partes', 'datas', 'parcelas', 'valor', 'cedidos', 'antes', 'depois'];
+    var attention = b.explain.filter(function (l) { return l.id !== 'possivel' && l.id !== 'sem'; });
+    attention.sort(function (a, d) { return attentionOrder.indexOf(a.id) - attentionOrder.indexOf(d.id); });
+    var possibility = b.explain.filter(function (l) { return l.id === 'possivel'; });
+    var unmatched = b.explain.filter(function (l) { return l.id === 'sem'; });
+    var totals = function (items) {
+      return {
+        count: items.reduce(function (sum, l) { return sum + l.count; }, 0),
+        value: items.reduce(function (sum, l) { return sum + l.valor; }, 0)
+      };
+    };
+    var attentionTotal = totals(attention), possibleTotal = totals(possibility), unmatchedTotal = totals(unmatched);
+    var groupRow = function (label, count, value, tone, inner, ref) {
+      return '<span class="cd-group-dot tone-' + tone + '" aria-hidden="true"></span>' +
+        '<span class="cd-group-name">' + esc(label) + '</span>' +
+        (inner ? '<span class="cd-group-note">' + esc(inner) + '</span>' : '') +
+        '<span class="cd-group-count">' + int(count) + '</span>' +
+        '<strong class="cd-group-amount">' + money(value) + '</strong>' +
+        (ref ? '<span class="cd-group-chevron" aria-hidden="true">⌄</span>' : '');
+    };
+    var groupById = function (id) { return b.explain.filter(function (l) { return l.id === id; })[0]; };
+    var rowButton = function (l) {
+      return '<button class="cd-group-btn cd-group-child" type="button" data-group="' + esc(l.id) + '">' +
+        '<span class="cd-group-child-name">' + esc(l.label) + '</span>' +
+        '<span class="cd-group-count">' + int(l.count) + '</span>' +
+        '<strong class="cd-group-amount">' + money(l.valor) + '</strong></button>';
+    };
+    $('explain').innerHTML =
+      (attention.length ?
+        '<details class="cd-group-accordion"><summary>' +
+          groupRow('Pontos de Atenção', attentionTotal.count, attentionTotal.value, 'orange', '', true) +
+          '</summary><div class="cd-group-children">' + attention.map(rowButton).join('') + '</div></details>' : '') +
+      (possibility.length ?
+        '<button class="cd-group-btn cd-group-main" type="button" data-group="possivel">' +
+          groupRow('Validar vínculo', possibleTotal.count, possibleTotal.value, 'amber', 'Possível combinação', false) +
+        '</button>' : '') +
+      (unmatched.length ?
+        '<button class="cd-group-btn cd-group-main" type="button" data-group="sem">' +
+          groupRow('Investigar', unmatchedTotal.count, unmatchedTotal.value, 'red', 'Sem correspondência', false) +
+        '</button>' : '');
     var zero = b.residual.valor === 0 && b.residual.saldo === 0;
-    $('bSum').innerHTML = 'Soma ' + money(b.explSum.valor) + ' · saldo ' + money(b.explSum.saldo) +
-      (zero ? ' &nbsp;<span class="chk">✓ resíduo R$ 0,00</span>' : ' &nbsp;<span class="chk bad">! resíduo ' + money(b.residual.valor) + '</span>');
+    $('bSum').innerHTML = zero ? '<span class="cd-residual-ok">✓ 100% explicada</span>' :
+      '<span class="cd-residual-bad">! Resíduo não explicado: ' + money(b.residual.valor) +
+      ' · saldo: ' + money(b.residual.saldo) + '</span>';
 
     // Conferências mantidas nos detalhes técnicos, sem a faixa de indicadores do resumo.
     var totOk = s1.cieloTotal && s1.cieloTotal.gross != null ? (s1.cieloTotal.gross === s1.cieloGross && (s1.cieloTotal.net == null || s1.cieloTotal.net === s1.cieloNet)) : null;
@@ -164,7 +205,7 @@
   /* ---------------- cards como filtro ---------------- */
   function setFilter(f, el) {
     filter = f;
-    Array.prototype.forEach.call(document.querySelectorAll('.kcard,.ecard'), function (c) { c.classList.toggle('is-on', !!el && c === el); });
+    Array.prototype.forEach.call(document.querySelectorAll('.kcard,.cd-group-btn'), function (c) { c.classList.toggle('is-on', !!el && c === el); });
     view = 'dealer';
     Array.prototype.forEach.call(document.querySelectorAll('.seg button'), function (x) { x.classList.toggle('is-on', x.getAttribute('data-view') === 'dealer'); });
     fillStatusFilter();
@@ -173,11 +214,11 @@
   document.addEventListener('click', function (e) {
     if (!result) return;
     var b = result.summary.bridge;
-    var card = e.target.closest('.kcard,.ecard');
+    var card = e.target.closest('.kcard,.cd-group-btn');
     if (!card) return;
     if (card.classList.contains('is-on')) { setFilter(null); return; }
     var f = null, k = card.getAttribute('data-filter');
-    if (card.classList.contains('ecard')) { var l = b.explain[+card.getAttribute('data-group')]; f = { label: l.label, statuses: l.statuses }; }
+    if (card.classList.contains('cd-group-btn')) { var l = b.explain.filter(function (x) { return x.id === card.getAttribute('data-group'); })[0]; if (!l) return; f = { label: l.label, statuses: l.statuses }; }
     else if (k === 'conciliados') f = { label: 'Conciliados', statuses: b.conc.statuses };
     else if (k === 'pendentes') f = { label: 'Diferença a explicar', statuses: CD.STATUS_ORDER.filter(function (x) { return b.conc.statuses.indexOf(x) === -1; }) };
     setFilter(f, f ? card : null);
@@ -321,12 +362,27 @@
       return '<th scope="col"'+(isNum(c)?' class="num"':'')+' data-detail-col="'+i+'">'+
         '<button type="button" class="cd-sort-btn" data-sort-col="'+i+'" aria-label="Ordenar por '+esc(c[0])+'">'+
         '<span>'+esc(c[0])+'</span><span class="cd-sort-arrow" aria-hidden="true">↕</span></button></th>';
-    }).join('')+'</tr><tr class="cd-filter-head">'+v.cols.map(function(c,i){
-      return '<th><input type="search" class="cd-filter-col" data-filter-col="'+i+'" value="'+
-        esc(state.filters[i]||'')+'" placeholder="Filtrar" autocomplete="off" aria-label="Filtrar coluna '+esc(c[0])+'"></th>';
     }).join('')+'</tr>';
     $('detailHead').dataset.view=view;
   }
+
+  function buildColumnFilterFields() {
+    var v = VIEWS[view], state = detailStates[view];
+    $('columnFilterFields').innerHTML = v.cols.map(function (c, i) {
+      return '<label class="cd-column-field"><span>' + esc(c[0]) + '</span>' +
+        '<input type="search" data-filter-col="' + i + '" value="' + esc(state.filters[i] || '') +
+        '" autocomplete="off" placeholder="Pesquisar" aria-label="Filtrar por ' + esc(c[0]) + '"></label>';
+    }).join('');
+    $('columnFilterFields').dataset.view = view;
+  }
+  function updateActiveFilterBadge() {
+    var count = Object.keys(detailStates[view].filters).filter(function (k) {
+      return normalDetail(detailStates[view].filters[k]) !== '';
+    }).length;
+    $('activeFilterCount').textContent = count ? '(' + count + ')' : '';
+    $('toggleColumnFilters').classList.toggle('has-filters', !!count);
+  }
+
   function updateDetailSort(){
     var state=detailStates[view];
     Array.prototype.forEach.call($('detailHead').querySelectorAll('[data-detail-col]'),function(th){
@@ -353,6 +409,8 @@
     if(state.sort!==-1)rows.sort(detailSortCompare);
     var isNum=function(c){return !!c[3];};
     if($('detailHead').dataset.view!==view)buildDetailHead();
+    if($('columnFilterFields').dataset.view!==view)buildColumnFilterFields();
+    updateActiveFilterBadge();
     updateDetailSort();
     $('detailBody').innerHTML = rows.map(function (r) {
       return '<tr>' + v.cols.map(function (c) { return '<td' + (isNum(c) ? ' class="num"' : '') + '>' + c[1](r) + '</td>'; }).join('') + '</tr>';
@@ -373,7 +431,7 @@
     var bt = e.target.closest('button[data-view]'); if (!bt || !result) return;
     view = bt.getAttribute('data-view');
     Array.prototype.forEach.call(this.querySelectorAll('button'), function (x) { x.classList.toggle('is-on', x === bt); });
-    if (view !== 'dealer') Array.prototype.forEach.call(document.querySelectorAll('.kcard,.ecard'), function (c) { c.classList.remove('is-on'); });
+    if (view !== 'dealer') Array.prototype.forEach.call(document.querySelectorAll('.kcard,.cd-group-btn'), function (c) { c.classList.remove('is-on'); });
     if (view !== 'dealer') filter = null;
     $('searchInput').value = '';
     fillStatusFilter(); renderDetail();
@@ -387,15 +445,22 @@
     else{s.sort=i;s.direction=1;}
     renderDetail();
   });
-  $('detailHead').addEventListener('input',function(e){
+  $('toggleColumnFilters').addEventListener('click', function () {
+    var panel=$('columnFilterPanel'), opening=panel.hidden;
+    panel.hidden=!opening;
+    this.setAttribute('aria-expanded',String(opening));
+    this.classList.toggle('is-open',opening);
+    if(opening&&$('columnFilterFields').dataset.view!==view)buildColumnFilterFields();
+  });
+  $('columnFilterFields').addEventListener('input',function(e){
     var input=e.target.closest('[data-filter-col]');if(!input)return;
     detailStates[view].filters[Number(input.getAttribute('data-filter-col'))]=input.value;
-    renderDetail();
+    renderDetail(); // Não recriar os campos: conserva foco durante a digitação.
   });
   $('clearDetailFilters').addEventListener('click',function(){
     detailStates[view]={filters:{},sort:-1,direction:1};
     $('statusSel').value='';$('searchInput').value='';
-    buildDetailHead();renderDetail();
+    buildDetailHead();buildColumnFilterFields();renderDetail();
   });
 
   /* ---------------- exportação ---------------- */

@@ -7,7 +7,7 @@
 <link rel="icon" type="image/svg+xml" href="../favicon-df.svg?v=20261201">
 <link rel="stylesheet" href="../ui-premium.css?v=wide-20261127">
 <link rel="stylesheet" href="../shell.css?v=2.9-header-flat-20261203">
-<link rel="stylesheet" href="styles.css?v=1.4-column-filters">
+<link rel="stylesheet" href="styles.css?v=2.1-resumo-detalhe">
 <script src="../shell.js?v=2.12-sem-barra-20261229"></script>
 <link rel="stylesheet" href="../central-design.css?v=20261229-page-scroll-v3">
 </head>
@@ -36,7 +36,8 @@
 
     <!-- Resumo financeiro e exportação -->
     <section class="cd-box">
-      <div class="box-head">
+      <div class="box-head cd-summary-head">
+        <h2>Resumo do confronto</h2>
         <button id="exportBtn" class="btn ghost" type="button">Exportar Excel</button>
       </div>
 
@@ -47,21 +48,20 @@
         </button>
         <span class="op" aria-hidden="true">−</span>
         <button type="button" class="kcard ok" data-filter="conciliados">
-          <span class="k-label">Conciliados com a Cielo</span>
+          <span class="k-label">Conciliado <span id="bConcPercent" class="cd-percent"></span></span>
           <strong id="bConcV">—</strong>
         </button>
         <span class="op" aria-hidden="true">=</span>
         <button type="button" class="kcard diff" data-filter="pendentes">
-          <span class="k-label">Diferença a explicar</span>
+          <span class="k-label">A explicar <span id="bDiffPercent" class="cd-percent"></span></span>
           <strong id="bDiffV">—</strong>
         </button>
       </div>
 
-      <div class="explain-head">
-        <span>Composição da diferença</span>
-        <span id="bSum" class="sum"></span>
+      <div class="cd-reconciliation-row">
+        <span id="bSum" class="cd-explain-check" role="status"></span>
       </div>
-      <div class="explain" id="explain"></div>
+      <div class="cd-summary-groups" id="explain" aria-label="Composição da diferença"></div>
 
       <!-- valores lidos pelo painel da Central -->
       <div class="hidden" aria-hidden="true">
@@ -83,10 +83,12 @@
       </div>
       <div class="tools">
         <select id="statusSel" aria-label="Status"></select>
-        <input id="searchInput" type="search" placeholder="Buscar título, autorização, NSU ou valor" aria-label="Buscar">
+        <label class="cd-search" for="searchInput"><span aria-hidden="true">⌕</span><input id="searchInput" type="search" placeholder="Buscar título, autorização, NSU ou valor" aria-label="Buscar"></label>
+        <button id="toggleColumnFilters" type="button" class="btn cd-filter-toggle" aria-controls="columnFilterPanel" aria-expanded="false"><span aria-hidden="true">☷</span> Filtros <span id="activeFilterCount"></span></button>
         <button id="clearDetailFilters" type="button" class="btn ghost cd-clear-filters" title="Limpar busca, filtros das colunas e ordenação">Limpar filtros</button>
         <span id="detailCount" class="muted" role="status" aria-live="polite"></span>
       </div>
+      <div id="columnFilterPanel" class="cd-filter-panel" hidden><div class="cd-filter-panel-title">Filtros por coluna</div><div id="columnFilterFields" class="cd-filter-fields"></div></div>
       <div class="table-wrap detail-wrap"><table class="grid">
         <thead id="detailHead"></thead>
         <tbody id="detailBody"></tbody>
@@ -131,6 +133,6 @@
 
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="core.js?v=1.7-valor-em-partes"></script>
-<script src="app.js?v=2.0-column-filters"></script>
+<script src="app.js?v=2.1-resumo-detalhe"></script>
 </body>
 </html>
