@@ -26,15 +26,16 @@
     PARCEL_DIFF: 'Possível combinação – parcelamento diferente',
     DATE_DIFF: 'Possível combinação – data da venda diferente',
     SPLIT: 'Possível combinação – valor lançado em partes',
-    CEDED: 'Cedido na Cielo – em aberto no Dealer',
-    CEDED_POSSIBLE: 'Possível combinação – cedido na Cielo, em aberto no Dealer',
+    CEDED: 'Antecipado na Cielo – em aberto no Dealer',
+    CEDED_POSSIBLE: 'Possível combinação – antecipado na Cielo, em aberto no Dealer',
+    CEDED_SALE: 'Antecipado na Cielo – parcela anterior ao relatório, em aberto no Dealer',
     AFTER: 'Só no Dealer – venda após o último dia do relatório Cielo',
     BEFORE: 'Só no Dealer – vencimento antes do início do relatório Cielo',
     NONE: 'Só no Dealer – sem correspondência',
     CIELO_ONLY: 'Só na Cielo'
   };
   var STATUS_ORDER = [STATUS.OK, STATUS.OK_DIFF, STATUS.OK_NSU, STATUS.VALUE_DIFF, STATUS.SPLIT, STATUS.DATE_DIFF, STATUS.PARCEL_DIFF, STATUS.POSSIBLE, STATUS.POSSIBLE_AMB,
-    STATUS.CEDED, STATUS.CEDED_POSSIBLE, STATUS.AFTER, STATUS.BEFORE, STATUS.NONE];
+    STATUS.CEDED, STATUS.CEDED_POSSIBLE, STATUS.CEDED_SALE, STATUS.AFTER, STATUS.BEFORE, STATUS.NONE];
 
   /* ---------------- utilidades ---------------- */
   function norm(s) {
@@ -512,6 +513,31 @@
     bySale(sep.cedidas, function () { return true; }, STATUS.CEDED_POSSIBLE, 'Data + bandeira + parcela + valor (' + tolTxt + ') na base cedida', 7, false);
     layerStats(7, 'Possível combinação · base cedida');
 
+    // Camada 8 · parcela anterior ao relatório de uma venda antecipada.
+    // Se outra parcela do mesmo título (mesmo número, emissão, bandeira e valor) foi
+    // localizada como antecipada na Cielo, esta parcela pertence à mesma venda: foi paga
+    // ou antecipada antes do início do relatório e por isso não aparece no arquivo.
+    (function () {
+      var ceded = {};
+      D.forEach(function (d) {
+        if (d.status !== STATUS.CEDED && d.status !== STATUS.CEDED_POSSIBLE) return;
+        var k = String(d.numeroParcela).split('/')[0] + '|' + d.emissao + '|' + d.bandeira;
+        (ceded[k] = ceded[k] || []).push(d);
+      });
+      D.forEach(function (d) {
+        if (d.status) return;
+        var sib = ceded[String(d.numeroParcela).split('/')[0] + '|' + d.emissao + '|' + d.bandeira];
+        if (!sib) return;
+        var ref = sib.filter(function (x) { return Math.abs(x.valor - d.valor) <= tol; })[0];
+        if (!ref) return;
+        d.status = STATUS.CEDED_SALE;
+        d.layer = 8;
+        d.saleRef = ref.match;
+        d.criterio = 'Mesma venda das parcelas antecipadas (' + ref.match.aut + '); parcela paga antes de ' + (cielo.paymentStart !== null ? dateBR(cielo.paymentStart) : 'início do relatório');
+      });
+    })();
+    layerStats(8, 'Parcela anterior ao relatório · venda antecipada');
+
     // Sobras
     D.forEach(function (d) {
       if (d.status) return;
@@ -520,7 +546,7 @@
       else d.status = STATUS.NONE;
     });
     sep.livre.forEach(function (c) { c.status = used.has(c.idx) ? c.matchedBy.status : STATUS.CIELO_ONLY; });
-    sep.cedidas.forEach(function (c) { c.status = used.has(c.idx) ? c.matchedBy.status : 'Cedida (removida do confronto)'; });
+    sep.cedidas.forEach(function (c) { c.status = used.has(c.idx) ? c.matchedBy.status : 'Antecipada (removida do confronto)'; });
     return { layers: layers, tolerance: tol };
   }
 
@@ -545,7 +571,7 @@
     var grp = function (id, label, sts, note, tone) { var l = line(label, sel(sts), note); l.id = id; l.statuses = sts; l.tone = tone; return l; };
     var explain = [
       grp('valor', 'Divergência de valor', [STATUS.VALUE_DIFF], 'Conferir valor do título e valor bruto da Cielo', 'red'),
-      grp('cedidos', 'Cedidos, em aberto no Dealer', [STATUS.CEDED, STATUS.CEDED_POSSIBLE], 'Dar baixa da cessão no Dealer', 'orange'),
+      grp('cedidos', 'Antecipados, em aberto no Dealer', [STATUS.CEDED, STATUS.CEDED_POSSIBLE, STATUS.CEDED_SALE], 'Dar baixa da antecipação no Dealer', 'orange'),
       grp('partes', 'Valor lançado em partes', [STATUS.SPLIT], 'Unificar os lançamentos no Dealer', 'amber'),
       grp('datas', 'Data da venda diferente', [STATUS.DATE_DIFF], 'Corrigir a data de emissão no Dealer', 'amber'),
       grp('parcelas', 'Parcelamento diferente', [STATUS.PARCEL_DIFF], 'Corrigir a quantidade de parcelas no Dealer', 'amber'),

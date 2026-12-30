@@ -14,10 +14,10 @@
   function tagClass(s) {
     if (!s) return 'gray';
     if (s === S.OK || s === S.OK_NSU) return 'ok';
-    if (s === 'Cedida (removida do confronto)') return 'gray';
+    if (s === 'Antecipada (removida do confronto)') return 'gray';
     if (s === S.VALUE_DIFF) return 'red';
     if (s === S.OK_DIFF || s.indexOf('Possível') === 0) return 'amber';
-    if (s.indexOf('edid') !== -1) return 'orange';
+    if (s.indexOf('ntecipad') !== -1) return 'orange';
     if (s === S.CIELO_ONLY) return 'blue';
     if (s.indexOf('Só no Dealer') === 0) return 'red';
     return 'gray';
@@ -159,7 +159,7 @@
     var crit = { 1: 'TituloNumeroParcela = autorização + parcela', 1.5: 'Mesma autorização, parcela, data e bandeira · soma dos títulos = valor da Cielo', 2: 'TituloNumeroParcela na base cedida', 3: 'NSU · data exata · bandeira · parcela · valor ± ' + tolTxt,
       4: 'Autorização/NSU · parcela · bandeira · valor ± ' + tolTxt + ' · data da venda diferente (até 5 dias)',
       5: 'Data exata · bandeira · total da venda ± ' + tolTxt + ' (pela autorização/NSU ou, sem chave, quando só uma venda fecha)',
-      6: 'Data exata · bandeira · parcela · valor ± ' + tolTxt, 7: 'Data exata · bandeira · parcela · valor ± ' + tolTxt + ' (cedidas)' };
+      6: 'Data exata · bandeira · parcela · valor ± ' + tolTxt, 7: 'Data exata · bandeira · parcela · valor ± ' + tolTxt + ' (cedidas)', 8: 'Mesmo título, emissão, bandeira e valor de parcelas antecipadas · parcela paga antes do relatório' };
     var found = s.layers.reduce(function (a, l) { return a + l.count; }, 0);
     $('s3Body').innerHTML = s.layers.map(function (l) {
       return '<tr><td>' + (l.n === 1.5 ? '1b' : l.n) + ' · ' + esc(l.name) + '</td><td class="note">' + esc(crit[l.n]) + '</td><td class="num">' + int(l.count) + '</td><td class="num">' + num(l.valor) + '</td></tr>';
@@ -208,9 +208,9 @@
   var SHORT = {};
   SHORT[S.OK] = 'Conciliado'; SHORT[S.OK_DIFF] = 'Conciliado (tolerância)'; SHORT[S.VALUE_DIFF] = 'Divergência de valor'; SHORT[S.OK_NSU] = 'Conciliado pelo NSU';
   SHORT[S.POSSIBLE] = 'Possível combinação'; SHORT[S.PARCEL_DIFF] = 'Parcelamento diferente'; SHORT[S.DATE_DIFF] = 'Data da venda diferente'; SHORT[S.SPLIT] = 'Valor em partes'; SHORT[S.POSSIBLE_AMB] = 'Possível (ambígua)';
-  SHORT[S.CEDED] = 'Cedido · pela chave'; SHORT[S.CEDED_POSSIBLE] = 'Cedido · pelo valor';
+  SHORT[S.CEDED] = 'Antecipado · pela chave'; SHORT[S.CEDED_POSSIBLE] = 'Antecipado · pelo valor'; SHORT[S.CEDED_SALE] = 'Antecipado · parcela anterior';
   SHORT[S.AFTER] = 'Venda após o relatório'; SHORT[S.BEFORE] = 'Vencida antes do relatório'; SHORT[S.NONE] = 'Sem correspondência';
-  SHORT[S.CIELO_ONLY] = 'Só na Cielo'; SHORT['Cedida (removida do confronto)'] = 'Cedida';
+  SHORT[S.CIELO_ONLY] = 'Só na Cielo'; SHORT['Antecipada (removida do confronto)'] = 'Antecipada';
   function dot(s) { return '<span class="dot ' + tagClass(s) + '" title="' + esc(s) + '">' + esc(SHORT[s] || s) + '</span>'; }
   var VIEWS = {
     dealer: {
@@ -224,6 +224,7 @@
         ['Valor', function (d) { return num(d.valor); }, null, 'valor'],
         ['Saldo', function (d) { return num(d.saldo); }, null, 'saldo'],
         ['Cielo (autorização · parcela)', function (d) {
+          if (!d.match && d.saleRef) return '<span title="'+esc(d.criterio||'')+'">'+esc(d.saleRef.aut||'')+' · antes do relatório</span>';
           var m=d.match || (d.group && d.group.rows && d.group.rows[0]) || d.splitOf;
           if (!m) return '';
           var parc=d.group ? (d.group.cieloParcels+'× '+num(d.group.cieloValue)) :
@@ -313,7 +314,7 @@
         case 4: return r.bandeira;
         case 5: return r.valor;
         case 6: return r.saldo;
-        case 7: return r.match ? (r.match.aut+' '+r.match.parcRaw) : r.group ? r.group.rows[0].aut : r.splitOf ? r.splitOf.aut : '';
+        case 7: return r.match ? (r.match.aut+' '+r.match.parcRaw) : r.group ? r.group.rows[0].aut : r.splitOf ? r.splitOf.aut : r.saleRef ? r.saleRef.aut : '';
         case 8: return r.match ? r.match.gross : null;
         case 9: return r.match ? r.valor - r.match.gross : null;
       }
@@ -518,14 +519,14 @@
     var dRow = function (d) {
       var m = d.match;
       return [d.status, d.criterio, d.codigo, d.numeroParcela, xd(d.emissao), xd(d.venc), d.bandeira, d.depto, d.vendedor, xm(d.valor), xm(d.pago), xm(d.saldo),
-        m ? m.aut : d.group ? d.group.rows[0].aut : d.splitOf ? d.splitOf.aut : null, m ? m.nsu : d.group ? d.group.rows[0].nsu : null, m ? m.parcRaw : d.group ? d.group.rows.map(function (c) { return c.parcRaw; }).join(', ') : null, m ? m.totalParc : d.group ? String(d.group.cieloParcels) : null, m ? xd(m.saleDate) : null, m ? xd(m.payDate) : null, m ? xm(m.gross) : null, m ? xm(m.net) : null, m ? xm(d.valor - m.gross) : null];
+        m ? m.aut : d.group ? d.group.rows[0].aut : d.splitOf ? d.splitOf.aut : d.saleRef ? d.saleRef.aut : null, m ? m.nsu : d.group ? d.group.rows[0].nsu : d.saleRef ? d.saleRef.nsu : null, m ? m.parcRaw : d.group ? d.group.rows.map(function (c) { return c.parcRaw; }).join(', ') : null, m ? m.totalParc : d.group ? String(d.group.cieloParcels) : null, m ? xd(m.saleDate) : null, m ? xd(m.payDate) : null, m ? xm(m.gross) : null, m ? xm(m.net) : null, m ? xm(d.valor - m.gross) : null];
     };
     var order = function (a, b) { return CD.STATUS_ORDER.indexOf(a.status) - CD.STATUS_ORDER.indexOf(b.status) || (a.emissao - b.emissao) || a.numeroParcela.localeCompare(b.numeroParcela); };
     var D = result.dealer.rows.slice().sort(order);
     var dW = [44, 40, 12, 18, 12, 12, 12, 24, 24, 12, 12, 12, 14, 12, 10, 10, 14, 14, 12, 12, 14];
     XLSX.utils.book_append_sheet(wb, sheet([dHead].concat(D.map(dRow)), dW), 'Confronto');
-    var ced = D.filter(function (d) { return d.status === S.CEDED || d.status === S.CEDED_POSSIBLE; });
-    XLSX.utils.book_append_sheet(wb, sheet([dHead].concat(ced.map(dRow)), dW), 'Cedidos_Abertos_Dealer');
+    var ced = D.filter(function (d) { return d.status === S.CEDED || d.status === S.CEDED_POSSIBLE || d.status === S.CEDED_SALE; });
+    XLSX.utils.book_append_sheet(wb, sheet([dHead].concat(ced.map(dRow)), dW), 'Antecipados_Abertos_Dealer');
 
     var cHead = ['Status', 'Título Dealer', 'Código da autorização', 'Número da parcela', 'Quantidade total de parcelas', 'Data da venda', 'Hora da venda', 'Data de pagamento', 'Bandeira',
       'Valor bruto', 'Taxa/tarifa', 'Valor líquido', 'NSU/DOC', 'Código da venda', 'Estabelecimento', 'Status de pagamento', 'Código da chave UR'];

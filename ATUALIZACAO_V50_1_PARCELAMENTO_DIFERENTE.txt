@@ -49,3 +49,17 @@ Validado com NASA SUZUKI: 49896/2, /3, /4 (R$ 106,75 + R$ 0,22 = R$ 106,97 da Ci
 Antes: 1 "conciliado com diferença", 2 "divergência de valor" e 3 "sem correspondência".
 Sem correspondência agora: só 32447/3 (bandeira diferente, sem regra). Resíduo R$ 0,00.
 NASA MOTORS e Veículos: resultados iguais aos da V50.3.
+
+V50.5 · Antecipados (Confronto Cielo × Dealer)
+- Os títulos localizados na base de cessão da Cielo passam a aparecer como "Antecipados, em aberto no Dealer" (antes: "Cedidos").
+- Nova regra (camada 8): parcela do Dealer sem par na Cielo, cujo título (mesmo número, emissão, bandeira e valor)
+  tem outras parcelas antecipadas, vai para Antecipados como "parcela anterior ao relatório".
+  Motivo: o relatório Cielo só traz pagamentos a partir da data inicial do filtro; as primeiras parcelas
+  já foram pagas/antecipadas antes e não aparecem no arquivo.
+- "Sem correspondência" fica só com o que não tem nenhum vínculo com a Cielo.
+- Veículos 28/12: Antecipados 23 → 30 (R$ 8.865,77); Sem correspondência 6 → 1 (38299/1, R$ 538,00);
+  Vencidas antes de 29/12 3 → 1. Diferença continua 100% explicada. Motors e Suzuki sem alteração.
+- Aba do Excel "Cedidos_Abertos_Dealer" renomeada para "Antecipados_Abertos_Dealer".
+- Filtro de base "Cielo cedidas" renomeado para "Cielo antecipadas".
+- A etapa técnica "Separação das cessões" mantém o termo da Cielo (lançamento "Cessão").
+- Aplicado sobre a versão com resultado em cards, filtros por coluna, ordenação e "Mostrar mais 50" (app.js 3.1, core.js 1.8).
