@@ -593,4 +593,30 @@
     XLSX.writeFile(wb, 'Confronto_Cielo_x_Dealer_' + stamp.getFullYear() + p(stamp.getMonth() + 1) + p(stamp.getDate()) + '.xlsx');
   }
   $('exportBtn').addEventListener('click', exportExcel);
+  $('exportPdfBtn').addEventListener('click', function () {
+    if (!result) return;
+    var btn = this, previous = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Gerando PDF...';
+    clearMsgs();
+    if (!window.CieloDealerPDF || typeof window.CieloDealerPDF.save !== 'function') {
+      showError('Gerador de PDF não carregado. Atualize a página e tente novamente.');
+      btn.disabled = false;
+      btn.textContent = previous;
+      return;
+    }
+    Promise.resolve().then(function () {
+      return window.CieloDealerPDF.save({
+        result: result,
+        cieloFileName: files.cielo ? files.cielo.name : 'Não informado',
+        dealerFileName: files.dealer ? files.dealer.name : 'Não informado'
+      });
+    }).catch(function (err) {
+      showError('Não foi possível gerar o PDF: ' + (err && err.message ? err.message : String(err)));
+      $('errorBox').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }).then(function () {
+      btn.disabled = false;
+      btn.textContent = previous;
+    });
+  });
 })();
