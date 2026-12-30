@@ -262,15 +262,98 @@
     var label = view === 'dealer' && filter ? filter.label : 'Todos os status';
     $('statusSel').innerHTML = '<option value="">' + esc(label) + ' (' + rows.length + ')</option>' + keys.map(function (k) { return '<option value="' + esc(k) + '">' + esc(k) + ' (' + counts[k] + ')</option>'; }).join('');
   }
+
+  /* Filtros por coluna e ordenação preservados em cada aba. */
+  var detailStates = {
+    dealer: { filters: {}, sort: -1, direction: 1 },
+    livre: { filters: {}, sort: -1, direction: 1 },
+    cedidas: { filters: {}, sort: -1, direction: 1 },
+    excluidos: { filters: {}, sort: -1, direction: 1 }
+  };
+  function normalDetail(v) {
+    return String(v == null ? '' : v).normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  }
+  function plainDetail(html) {
+    return String(html == null ? '' : html).replace(/<[^>]*>/g, ' ')
+      .replace(/&(?:amp|lt|gt|quot|#39);/g, function (s) {
+        return { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" }[s] || s;
+      }).replace(/\s+/g, ' ').trim();
+  }
+  function detailRaw(r,i) {
+    if (view === 'dealer') {
+      switch(i) {
+        case 0: return SHORT[r.status] || r.status;
+        case 1: return r.numeroParcela;
+        case 2: return r.emissao;
+        case 3: return r.venc;
+        case 4: return r.bandeira;
+        case 5: return r.valor;
+        case 6: return r.saldo;
+        case 7: return r.match ? r.match.aut : r.group ? r.group.rows[0].aut : r.splitOf ? r.splitOf.aut : '';
+        case 8: return r.match ? r.match.parcRaw : r.group ? r.group.cieloParcels : '';
+        case 9: return r.match ? r.match.gross : null;
+        case 10: return r.match ? r.valor - r.match.gross : null;
+        case 11: return r.codigo;
+      }
+    }
+    if (view === 'excluidos')
+      return [r.tipo,r.launchDate,r.payDate,r.bandeira,r.gross,r.net,r.negDate,r.descricao][i];
+    return [SHORT[r.status] || r.status,r.aut,r.parcRaw,r.saleDate,r.payDate,
+      r.bandeira,r.gross,r.net,r.nsu,r.matchedBy ? r.matchedBy.numeroParcela : ''][i];
+  }
+  function detailSortCompare(a,b) {
+    var state=detailStates[view],i=state.sort;
+    if(i<0)return 0;
+    var x=detailRaw(a,i),y=detailRaw(b,i);
+    var ex=x==null||x==='',ey=y==null||y==='';
+    if(ex||ey)return ex===ey?0:(ex?1:-1);
+    if(typeof x==='number'&&typeof y==='number')return (x-y)*state.direction;
+    return String(x).localeCompare(String(y),'pt-BR',{numeric:true,sensitivity:'base'})*state.direction;
+  }
+  function columnSearch(r,i,col) {
+    return normalDetail(plainDetail(col[1](r))+' '+(detailRaw(r,i)??'')+
+      (i===0&&r.status?' '+r.status:''));
+  }
+  function buildDetailHead(){
+    var v=VIEWS[view],state=detailStates[view],isNum=function(c){return !!c[3];};
+    $('detailHead').innerHTML='<tr class="cd-sort-head">'+v.cols.map(function(c,i){
+      return '<th scope="col"'+(isNum(c)?' class="num"':'')+' data-detail-col="'+i+'">'+
+        '<button type="button" class="cd-sort-btn" data-sort-col="'+i+'" aria-label="Ordenar por '+esc(c[0])+'">'+
+        '<span>'+esc(c[0])+'</span><span class="cd-sort-arrow" aria-hidden="true">↕</span></button></th>';
+    }).join('')+'</tr><tr class="cd-filter-head">'+v.cols.map(function(c,i){
+      return '<th><input type="search" class="cd-filter-col" data-filter-col="'+i+'" value="'+
+        esc(state.filters[i]||'')+'" placeholder="Filtrar" autocomplete="off" aria-label="Filtrar coluna '+esc(c[0])+'"></th>';
+    }).join('')+'</tr>';
+    $('detailHead').dataset.view=view;
+  }
+  function updateDetailSort(){
+    var state=detailStates[view];
+    Array.prototype.forEach.call($('detailHead').querySelectorAll('[data-detail-col]'),function(th){
+      var i=Number(th.getAttribute('data-detail-col')),active=i===state.sort;
+      th.setAttribute('aria-sort',active?(state.direction===1?'ascending':'descending'):'none');
+      var b=th.querySelector('button'),symbol=th.querySelector('.cd-sort-arrow');
+      if(b)b.setAttribute('aria-label','Ordenar por '+VIEWS[view].cols[i][0]+
+        (active?' ('+(state.direction===1?'crescente':'decrescente')+')':''));
+      if(symbol)symbol.textContent=active?(state.direction===1?'↑':'↓'):'↕';
+    });
+  }
+
   function renderDetail() {
     if (!result) return;
-    var v = VIEWS[view], st = $('statusSel').value, q = $('searchInput').value.trim().toLowerCase();
-    var rows = baseRows().filter(function (r) {
-      if (st && v.cols[0][2](r) !== st) return false;
-      return !q || v.text(r).toLowerCase().indexOf(q) !== -1;
+    var v=VIEWS[view],state=detailStates[view],st=$('statusSel').value,q=normalDetail($('searchInput').value);
+    var active=Object.keys(state.filters).filter(function(k){return normalDetail(state.filters[k])!=='';});
+    var rows=baseRows().filter(function(r){
+      if(st&&v.cols[0][2](r)!==st)return false;
+      if(q&&normalDetail(v.text(r)).indexOf(q)===-1)return false;
+      return active.every(function(k){
+        return columnSearch(r,Number(k),v.cols[Number(k)]).indexOf(normalDetail(state.filters[k]))!==-1;
+      });
     });
-    var isNum = function (c) { return !!c[3]; };
-    $('detailHead').innerHTML = '<tr>' + v.cols.map(function (c) { return '<th' + (isNum(c) ? ' class="num"' : '') + '>' + esc(c[0]) + '</th>'; }).join('') + '</tr>';
+    if(state.sort!==-1)rows.sort(detailSortCompare);
+    var isNum=function(c){return !!c[3];};
+    if($('detailHead').dataset.view!==view)buildDetailHead();
+    updateDetailSort();
     $('detailBody').innerHTML = rows.map(function (r) {
       return '<tr>' + v.cols.map(function (c) { return '<td' + (isNum(c) ? ' class="num"' : '') + '>' + c[1](r) + '</td>'; }).join('') + '</tr>';
     }).join('');
@@ -297,6 +380,23 @@
   });
   $('statusSel').addEventListener('change', renderDetail);
   $('searchInput').addEventListener('input', renderDetail);
+  $('detailHead').addEventListener('click',function(e){
+    var b=e.target.closest('[data-sort-col]');if(!b)return;
+    var i=Number(b.getAttribute('data-sort-col')),s=detailStates[view];
+    if(s.sort===i)s.direction*=-1;
+    else{s.sort=i;s.direction=1;}
+    renderDetail();
+  });
+  $('detailHead').addEventListener('input',function(e){
+    var input=e.target.closest('[data-filter-col]');if(!input)return;
+    detailStates[view].filters[Number(input.getAttribute('data-filter-col'))]=input.value;
+    renderDetail();
+  });
+  $('clearDetailFilters').addEventListener('click',function(){
+    detailStates[view]={filters:{},sort:-1,direction:1};
+    $('statusSel').value='';$('searchInput').value='';
+    buildDetailHead();renderDetail();
+  });
 
   /* ---------------- exportação ---------------- */
   var MONEY_FMT = '#,##0.00;-#,##0.00';
