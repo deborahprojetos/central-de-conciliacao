@@ -29,13 +29,14 @@
     CEDED: 'Antecipado na Cielo – em aberto no Dealer',
     CEDED_POSSIBLE: 'Possível combinação – antecipado na Cielo, em aberto no Dealer',
     CEDED_SALE: 'Antecipado na Cielo – parcela anterior ao relatório, em aberto no Dealer',
+    CEDED_NOTRACE: 'Antecipado – sem registro no relatório Cielo, em aberto no Dealer',
     AFTER: 'Só no Dealer – venda após o último dia do relatório Cielo',
     BEFORE: 'Só no Dealer – vencimento antes do início do relatório Cielo',
     NONE: 'Só no Dealer – sem correspondência',
     CIELO_ONLY: 'Só na Cielo'
   };
   var STATUS_ORDER = [STATUS.OK, STATUS.OK_DIFF, STATUS.OK_NSU, STATUS.VALUE_DIFF, STATUS.SPLIT, STATUS.DATE_DIFF, STATUS.PARCEL_DIFF, STATUS.POSSIBLE, STATUS.POSSIBLE_AMB,
-    STATUS.CEDED, STATUS.CEDED_POSSIBLE, STATUS.CEDED_SALE, STATUS.AFTER, STATUS.BEFORE, STATUS.NONE];
+    STATUS.CEDED, STATUS.CEDED_POSSIBLE, STATUS.CEDED_SALE, STATUS.CEDED_NOTRACE, STATUS.AFTER, STATUS.BEFORE, STATUS.NONE];
 
   /* ---------------- utilidades ---------------- */
   function norm(s) {
@@ -102,18 +103,32 @@
     if (/^R\d+$/.test(x)) x = x.slice(1);
     return stripZeros(x);
   }
+  // Bandeiras: o Dealer e a Cielo nem sempre usam o mesmo nome. O confronto compara pela
+  // bandeira "mãe" (crédito e débito da mesma rede são a mesma bandeira na Cielo):
+  //   Maestro / Mastercard débito → Mastercard · Visa Electron / Visa débito → Visa
+  //   Elo crédito / Elo débito → Elo · American Express → Amex · Hiper / Hipercard → Hipercard
+  // Variações como "MASTER (CIELO) 21X", "VISA - LINK" ou "ELO CREDITO - LINK" também caem na bandeira mãe.
+  var BRANDS = [
+    [/MAESTRO|MASTER/, 'Mastercard'],
+    [/VISA|ELECTRON/, 'Visa'],
+    [/\bELO\b/, 'Elo'],
+    [/AMEX|AMERICAN/, 'Amex'],
+    [/HIPER/, 'Hipercard'],
+    [/DINERS/, 'Diners'],
+    [/CABAL/, 'Cabal'],
+    [/SOROCRED/, 'Sorocred'],
+    [/\bJCB\b/, 'JCB'],
+    [/DISCOVER/, 'Discover'],
+    [/BANESCARD/, 'Banescard'],
+    [/GOOD ?CARD/, 'Goodcard']
+  ];
   function brand(s) {
     var n = norm(s);
     if (!n) return '';
-    if (/MAESTRO/.test(n)) return 'Maestro';
-    if (/MASTER/.test(n)) return 'Mastercard';
-    if (/VISA|ELECTRON/.test(n)) return 'Visa';
-    if (/\bELO\b/.test(n)) return 'Elo';
-    if (/AMEX|AMERICAN/.test(n)) return 'Amex';
-    if (/HIPER/.test(n)) return 'Hipercard';
-    if (/DINERS/.test(n)) return 'Diners';
+    for (var i = 0; i < BRANDS.length; i++) if (BRANDS[i][0].test(n)) return BRANDS[i][1];
     return String(s).trim();
   }
+  function isDebit(s) { return /MAESTRO|ELECTRON|DEBITO/.test(norm(s)); }
   function parcelOf(v) { var n = parseInt(text(v), 10); return isFinite(n) && n > 0 ? n : 1; }
 
   /* ---------------- leitura da planilha ---------------- */
@@ -270,6 +285,7 @@
         venc: toDate(get(raw, 'TituloDataVenc')),
         tipo: text(get(raw, 'TipoTituloDescr')),
         bandeira: brand(get(raw, 'TipoTituloDescr')),
+        debito: isDebit(get(raw, 'TipoTituloDescr')),
         depto: text(get(raw, 'TituloDeptoDescr')),
         vendedor: text(get(raw, 'TitNomeVendedor')),
         valor: valor,
@@ -535,6 +551,22 @@
         d.saleRef = ref.match;
         d.criterio = 'Mesma venda das parcelas antecipadas (' + ref.match.aut + '); parcela paga antes de ' + (cielo.paymentStart !== null ? dateBR(cielo.paymentStart) : 'início do relatório');
       });
+      // b. A venda está na base antecipada da Cielo pela autorização/NSU (mesma data, bandeira e
+      //    valor da parcela), mesmo que as outras parcelas já tenham sido baixadas no Dealer.
+      var cIdx = {};
+      sep.cedidas.forEach(function (c) {
+        [c.autNorm, c.nsuNorm].forEach(function (k) { if (!k) return; var key = k + '|' + c.saleDate + '|' + c.bandeira; (cIdx[key] = cIdx[key] || []).push(c); });
+      });
+      D.forEach(function (d) {
+        if (d.status) return;
+        var n = normAuth(String(d.numeroParcela).split('/')[0]);
+        var hit = (cIdx[n + '|' + d.emissao + '|' + d.bandeira] || []).filter(function (c) { return Math.abs(c.gross - d.valor) <= tol; })[0];
+        if (!hit) return;
+        d.status = STATUS.CEDED_SALE;
+        d.layer = 8;
+        d.saleRef = hit;
+        d.criterio = 'Venda antecipada na Cielo (' + hit.aut + '); parcela paga antes de ' + (cielo.paymentStart !== null ? dateBR(cielo.paymentStart) : 'início do relatório');
+      });
     })();
     layerStats(8, 'Parcela anterior ao relatório · venda antecipada');
 
@@ -545,6 +577,25 @@
       else if (cielo.paymentStart !== null && d.venc !== null && d.venc < cielo.paymentStart) d.status = STATUS.BEFORE;
       else d.status = STATUS.NONE;
     });
+    // Camada 9 · sem nenhum registro da venda no relatório Cielo (cartão de crédito).
+    // Sem autorização/NSU com a mesma data da venda em nenhuma linha do relatório (qualquer bandeira):
+    // a parcela foi antecipada/paga antes do período e não teve baixa no Dealer.
+    (function () {
+      var trace = {};
+      cielo.rows.forEach(function (c) {
+        [c.autNorm, c.nsuNorm].forEach(function (k) { if (k) trace[k + '|' + c.saleDate] = true; });
+      });
+      D.forEach(function (d) {
+        if (d.status !== STATUS.NONE) return;
+        if (d.debito) return;
+        var n = normAuth(String(d.numeroParcela).split('/')[0]);
+        if (trace[n + '|' + d.emissao]) return;
+        d.status = STATUS.CEDED_NOTRACE;
+        d.layer = 9;
+        d.criterio = 'Venda sem registro no relatório Cielo (pagamentos a partir de ' + (cielo.paymentStart !== null ? dateBR(cielo.paymentStart) : '—') + '); tratada como antecipada sem baixa';
+      });
+    })();
+    layerStats(9, 'Sem registro na Cielo · tratado como antecipado');
     sep.livre.forEach(function (c) { c.status = used.has(c.idx) ? c.matchedBy.status : STATUS.CIELO_ONLY; });
     sep.cedidas.forEach(function (c) { c.status = used.has(c.idx) ? c.matchedBy.status : 'Antecipada (removida do confronto)'; });
     return { layers: layers, tolerance: tol };
@@ -571,7 +622,7 @@
     var grp = function (id, label, sts, note, tone) { var l = line(label, sel(sts), note); l.id = id; l.statuses = sts; l.tone = tone; return l; };
     var explain = [
       grp('valor', 'Divergência de valor', [STATUS.VALUE_DIFF], 'Conferir valor do título e valor bruto da Cielo', 'red'),
-      grp('cedidos', 'Antecipados, em aberto no Dealer', [STATUS.CEDED, STATUS.CEDED_POSSIBLE, STATUS.CEDED_SALE], 'Dar baixa da antecipação no Dealer', 'orange'),
+      grp('cedidos', 'Antecipados', [STATUS.CEDED, STATUS.CEDED_POSSIBLE, STATUS.CEDED_SALE, STATUS.CEDED_NOTRACE], 'Dar baixa da antecipação no Dealer', 'orange'),
       grp('partes', 'Valor lançado em partes', [STATUS.SPLIT], 'Unificar os lançamentos no Dealer', 'amber'),
       grp('datas', 'Data da venda diferente', [STATUS.DATE_DIFF], 'Corrigir a data de emissão no Dealer', 'amber'),
       grp('parcelas', 'Parcelamento diferente', [STATUS.PARCEL_DIFF], 'Corrigir a quantidade de parcelas no Dealer', 'amber'),

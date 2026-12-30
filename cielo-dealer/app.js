@@ -158,7 +158,7 @@
     var crit = { 1: 'TituloNumeroParcela = autorização + parcela', 1.5: 'Mesma autorização, parcela, data e bandeira · soma dos títulos = valor da Cielo', 2: 'TituloNumeroParcela na base cedida', 3: 'NSU · data exata · bandeira · parcela · valor ± ' + tolTxt,
       4: 'Autorização/NSU · parcela · bandeira · valor ± ' + tolTxt + ' · data da venda diferente (até 5 dias)',
       5: 'Data exata · bandeira · total da venda ± ' + tolTxt + ' (pela autorização/NSU ou, sem chave, quando só uma venda fecha)',
-      6: 'Data exata · bandeira · parcela · valor ± ' + tolTxt, 7: 'Data exata · bandeira · parcela · valor ± ' + tolTxt + ' (cedidas)', 8: 'Mesmo título, emissão, bandeira e valor de parcelas antecipadas · parcela paga antes do relatório' };
+      6: 'Data exata · bandeira · parcela · valor ± ' + tolTxt, 7: 'Data exata · bandeira · parcela · valor ± ' + tolTxt + ' (cedidas)', 8: 'Mesma venda de parcelas antecipadas (título no Dealer ou autorização na Cielo) · parcela paga antes do relatório', 9: 'Cartão de crédito sem nenhum registro da venda no relatório Cielo · tratado como antecipado' };
     var found = s.layers.reduce(function (a, l) { return a + l.count; }, 0);
     $('s3Body').innerHTML = s.layers.map(function (l) {
       return '<tr><td>' + (l.n === 1.5 ? '1b' : l.n) + ' · ' + esc(l.name) + '</td><td class="note">' + esc(crit[l.n]) + '</td><td class="num">' + int(l.count) + '</td><td class="num">' + num(l.valor) + '</td></tr>';
@@ -217,7 +217,7 @@
   var SHORT = {};
   SHORT[S.OK] = 'Conciliado'; SHORT[S.OK_DIFF] = 'Conciliado (tolerância)'; SHORT[S.VALUE_DIFF] = 'Divergência de valor'; SHORT[S.OK_NSU] = 'Conciliado pelo NSU';
   SHORT[S.POSSIBLE] = 'Possível combinação'; SHORT[S.PARCEL_DIFF] = 'Parcelamento diferente'; SHORT[S.DATE_DIFF] = 'Data da venda diferente'; SHORT[S.SPLIT] = 'Valor em partes'; SHORT[S.POSSIBLE_AMB] = 'Possível (ambígua)';
-  SHORT[S.CEDED] = 'Antecipado · pela chave'; SHORT[S.CEDED_POSSIBLE] = 'Antecipado · pelo valor'; SHORT[S.CEDED_SALE] = 'Antecipado · parcela anterior';
+  SHORT[S.CEDED] = 'Antecipado · pela chave'; SHORT[S.CEDED_POSSIBLE] = 'Antecipado · pelo valor'; SHORT[S.CEDED_SALE] = 'Antecipado · parcela anterior'; SHORT[S.CEDED_NOTRACE] = 'Antecipado · sem registro na Cielo';
   SHORT[S.AFTER] = 'Venda após o relatório'; SHORT[S.BEFORE] = 'Vencida antes do relatório'; SHORT[S.NONE] = 'Sem correspondência';
   SHORT[S.CIELO_ONLY] = 'Só na Cielo'; SHORT['Antecipada (removida do confronto)'] = 'Antecipada';
   function dot(s) { return '<span class="dot ' + tagClass(s) + '" title="' + esc(s) + '">' + esc(SHORT[s] || s) + '</span>'; }
@@ -229,10 +229,11 @@
         ['Nº/Parcela', function (d) { return esc(d.numeroParcela); }],
         ['Emissão', function (d) { return dt(d.emissao); }],
         ['Vencimento', function (d) { return dt(d.venc); }],
-        ['Bandeira', function (d) { return esc(d.bandeira); }],
+        ['Bandeira', function (d) { return esc(d.bandeira + (d.debito ? ' débito' : '')); }],
         ['Valor', function (d) { return num(d.valor); }, null, 'valor'],
         ['Saldo', function (d) { return num(d.saldo); }, null, 'saldo'],
         ['Cielo (autorização · parcela)', function (d) {
+          if (d.status === S.CEDED_NOTRACE) return '<span title="'+esc(d.criterio||'')+'">sem registro no relatório</span>';
           if (!d.match && d.saleRef) return '<span title="'+esc(d.criterio||'')+'">'+esc(d.saleRef.aut||'')+' · antes do relatório</span>';
           var m=d.match || (d.group && d.group.rows && d.group.rows[0]) || d.splitOf;
           if (!m) return '';
@@ -320,7 +321,7 @@
         case 1: return r.numeroParcela;
         case 2: return r.emissao;
         case 3: return r.venc;
-        case 4: return r.bandeira;
+        case 4: return r.bandeira + (r.debito ? ' débito' : '');
         case 5: return r.valor;
         case 6: return r.saldo;
         case 7: return r.match ? (r.match.aut+' '+r.match.parcRaw) : r.group ? r.group.rows[0].aut : r.splitOf ? r.splitOf.aut : r.saleRef ? r.saleRef.aut : '';
@@ -570,7 +571,7 @@
     var D = result.dealer.rows.slice().sort(order);
     var dW = [44, 40, 12, 18, 12, 12, 12, 24, 24, 12, 12, 12, 14, 12, 10, 10, 14, 14, 12, 12, 14];
     XLSX.utils.book_append_sheet(wb, sheet([dHead].concat(D.map(dRow)), dW), 'Confronto');
-    var ced = D.filter(function (d) { return d.status === S.CEDED || d.status === S.CEDED_POSSIBLE || d.status === S.CEDED_SALE; });
+    var ced = D.filter(function (d) { return d.status === S.CEDED || d.status === S.CEDED_POSSIBLE || d.status === S.CEDED_SALE || d.status === S.CEDED_NOTRACE; });
     XLSX.utils.book_append_sheet(wb, sheet([dHead].concat(ced.map(dRow)), dW), 'Antecipados_Abertos_Dealer');
 
     var cHead = ['Status', 'Título Dealer', 'Código da autorização', 'Número da parcela', 'Quantidade total de parcelas', 'Data da venda', 'Hora da venda', 'Data de pagamento', 'Bandeira',

@@ -63,3 +63,25 @@ V50.5 · Antecipados (Confronto Cielo × Dealer)
 - Filtro de base "Cielo cedidas" renomeado para "Cielo antecipadas".
 - A etapa técnica "Separação das cessões" mantém o termo da Cielo (lançamento "Cessão").
 - Aplicado sobre a versão com resultado em cards, filtros por coluna, ordenação e "Mostrar mais 50" (app.js 3.1, core.js 1.8).
+
+V50.6 · Antecipados (ampliação)
+- Linha do resumo renomeada para "Antecipados".
+- Camada 8 ampliada: a parcela vai para Antecipados também quando a venda está na base antecipada
+  da Cielo pela autorização/NSU (mesma data, bandeira e valor da parcela), mesmo que as outras
+  parcelas já tenham sido baixadas no Dealer. Status: "Antecipado · parcela anterior".
+- Camada 9 (nova): cartão de crédito sem nenhum registro da venda no relatório Cielo (nenhuma linha
+  com a mesma autorização/NSU e data da venda) vai para Antecipados. Status: "Antecipado · sem registro na Cielo".
+  Débito (Maestro, Electron) não entra nesta regra.
+- Veículos 30/12: Sem correspondência 27 → 14; Antecipados 9 → 22 (R$ 30.061,29).
+  Veículos 28/12: 38299/1 passa para Antecipados. Motors 30/12: 799893/1, 799809/2 e 800086/3 passam para Antecipados.
+  Suzuki 22/12 sem alteração. Diferença 100% explicada em todos.
+
+V50.7 · Bandeiras
+- O confronto compara pela bandeira "mãe": Maestro = Mastercard débito; Visa Electron = Visa débito;
+  Elo crédito/débito = Elo; American Express = Amex; também Hipercard, Diners, Cabal, Sorocred, JCB,
+  Discover, Banescard e Goodcard. Variações "LINK", "21X" etc. caem na mesma bandeira.
+- A tabela mostra "débito" ao lado da bandeira quando o título do Dealer é de débito.
+- Débito não entra na regra "Antecipado · sem registro na Cielo".
+- Veículos 30/12: 5 débitos de 29/12 (R$ 1.846,64) passam para Conciliado; 128338/1 e 783554/1
+  (Visa Electron) voltam para Sem correspondência como débito; 6 títulos de R$ 198,00 saem de
+  "Parcelamento diferente" e passam para "Possível combinação" com a venda O6L3BN.
